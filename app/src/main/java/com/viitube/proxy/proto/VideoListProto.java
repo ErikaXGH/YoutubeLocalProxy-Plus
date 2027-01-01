@@ -2368,6 +2368,15 @@ public final class VideoListProto {
                 }
             }
             private final java.util.List<VideoListProto.VideoWithContextRenderer.Overlays.TimeStatus> mTime = new java.util.ArrayList<VideoListProto.VideoWithContextRenderer.Overlays.TimeStatus>();
+            private final java.util.List<VideoListProto.VideoWithContextRenderer.Overlays.TimeStatus> mNativeTime = new java.util.ArrayList<VideoListProto.VideoWithContextRenderer.Overlays.TimeStatus>();
+            public Overlays addNativeTime(VideoListProto.VideoWithContextRenderer.Overlays.TimeStatus value) {
+                if (value == null) throw new NullPointerException("nativeTime");
+                mNativeTime.add(value);
+                return this;
+            }
+            public java.util.List<VideoListProto.VideoWithContextRenderer.Overlays.TimeStatus> getNativeTimeList() { return mNativeTime; }
+            public int getNativeTimeCount() { return mNativeTime.size(); }
+            public VideoListProto.VideoWithContextRenderer.Overlays.TimeStatus getNativeTime(int index) { return mNativeTime.get(index); }
             public Overlays addTime(VideoListProto.VideoWithContextRenderer.Overlays.TimeStatus value) {
                 if (value == null) throw new NullPointerException("time");
                 mTime.add(value);
@@ -2380,6 +2389,7 @@ public final class VideoListProto {
             @Override
             public void writeTo(ProtoWriter writer) {
                 for (int i = 0; i < mTime.size(); i++) writer.writeMessage(115279480, mTime.get(i));
+                for (int i = 0; i < mNativeTime.size(); i++) writer.writeMessage(121720768, mNativeTime.get(i));
             }
 
             @Override
@@ -2387,6 +2397,10 @@ public final class VideoListProto {
                 while (reader.hasMore()) {
                     int tag = reader.readTag();
                     switch (tag >>> 3) {
+                        case 121720768:
+                            if ((tag & 7) != 2) { reader.skip(tag); break; }
+                            { VideoListProto.VideoWithContextRenderer.Overlays.TimeStatus item = new VideoListProto.VideoWithContextRenderer.Overlays.TimeStatus(); item.mergeFrom(reader.readMessage()); mNativeTime.add(item); }
+                            break;
                         case 115279480:
                             if ((tag & 7) != 2) { reader.skip(tag); break; }
                             { VideoListProto.VideoWithContextRenderer.Overlays.TimeStatus item = new VideoListProto.VideoWithContextRenderer.Overlays.TimeStatus(); item.mergeFrom(reader.readMessage()); mTime.add(item); }

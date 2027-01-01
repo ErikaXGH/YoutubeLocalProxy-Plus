@@ -32,6 +32,7 @@ class LibraryRowsCheck {
     static class InnertubeEndpoint {
         static class Video {
             String id, title, channel = "Channel", views = "123", published = "", duration = "1:23", thumbnail = "";
+            boolean live;
             Video(String id, String title) { this.id = id; this.title = title; }
         }
     }

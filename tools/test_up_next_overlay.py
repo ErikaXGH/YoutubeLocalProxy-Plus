@@ -22,6 +22,7 @@ import java.util.*;
 class InnertubeEndpoint {
     static class Video {
         String id = "", title = "", channel = "", duration = "";
+        boolean live;
     }
     private static final java.util.regex.Pattern ISO_DURATION =
             java.util.regex.Pattern.compile("(?:(\\\\d+)H)?(?:(\\\\d+)M)?(?:(\\\\d+)S)?");
@@ -52,6 +53,7 @@ class UpNextCheck {
     "    private static AndroidFullNextProto.Root.Contents.SingleColumnWatchNextResults.Autoplay\n            autoplay(",
     "    private static byte[] upNextOverlay(",
     "    private static byte[] durationBadge(",
+    "    private static byte[] durationBadge(String duration, boolean live)",
     "    private static void setEndScreenDuration(",
     "    private static boolean useNativeUpNext(",
 )) + """

@@ -4,6 +4,7 @@ package android_search;
 message textRuns {
     message textRun {
         string text = 1;
+        optional uint32 color = 8;
     }
     repeated textRun run = 1;
 }

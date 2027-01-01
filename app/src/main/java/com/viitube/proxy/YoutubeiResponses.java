@@ -397,6 +397,8 @@ final class YoutubeiResponses {
                                                           String authorAvatar, long now) {
         long views = parseCount(video.views);
         VideoListProto.AuthorData author = browseAuthor(video.channel, video.channelId);
+        VideoListProto.TextRuns length = browseRuns(video.live ? "LIVE" : lengthText(video.duration));
+        if (video.live) length.getRun(0).setColor(0xffe62117);
         return new VideoListProto.CompactVideoRenderer()
                 .setRawMenu(videoMenu(video.id, video.title))
                 .setVideoId(video.id)
@@ -404,7 +406,7 @@ final class YoutubeiResponses {
                 .setTitleData(browseRuns(video.title))
                 .setPublishedTimeText(browseRuns(relativeTime(video.published, now)))
                 .setViewCountText(browseRuns(fullCount(views, "view", "views")))
-                .setLengthText(browseRuns(lengthText(video.duration)))
+                .setLengthText(length)
                 .setShortViewCounts(browseRuns(shortCount(views, "views")))
                 .setShortAuthorData(author)
                 .setLongAuthorData(author)
@@ -632,12 +634,17 @@ final class YoutubeiResponses {
             avatar.setNavigation(browseNavigation(video.channelId, null, "/channel/" + video.channelId));
         }
         card.setAvatar(new VideoListProto.VideoWithContextRenderer.ChannelAvatar().addImage(avatar));
-        String length = lengthText(video.duration);
+        String length = video.live ? "LIVE" : lengthText(video.duration);
         if (!length.isEmpty()) {
             card.setDuration(browseRuns(length));
-            card.addOverlay(new VideoListProto.VideoWithContextRenderer.Overlays().addTime(
+            VideoListProto.VideoWithContextRenderer.Overlays.TimeStatus time =
                     new VideoListProto.VideoWithContextRenderer.Overlays.TimeStatus()
-                            .addText(browseRuns(length))));
+                            .addText(browseRuns(length));
+            VideoListProto.VideoWithContextRenderer.Overlays overlay =
+                    new VideoListProto.VideoWithContextRenderer.Overlays();
+            if (video.live) overlay.addNativeTime(time.setLive(2));
+            else overlay.addTime(time);
+            card.addOverlay(overlay);
         }
         return card;
     }
@@ -1752,7 +1759,7 @@ final class YoutubeiResponses {
         VideoListProto.BrowseNavigation navigation =
                 browseNavigation(creator.channelId, null, "/channel/" + creator.channelId);
         com.viitube.proxy.proto.ProtoWriter avatar = new com.viitube.proxy.proto.ProtoWriter();
-        avatar.writeMessage(1, browseThumbnails(creator.avatar, 88, 88));
+        avatar.writeMessage(1, browseThumbnails(avatarOrDefault(creator.avatar), 88, 88));
         avatar.writeMessage(2, navigation);
         com.viitube.proxy.proto.ProtoWriter header = new com.viitube.proxy.proto.ProtoWriter();
         header.writeMessage(1, browseRuns(creator.channelName));
@@ -1782,7 +1789,7 @@ final class YoutubeiResponses {
         String metadata = views > 0 ? shortCount(views, "views") : "";
         if (!age.isEmpty()) metadata = metadata.isEmpty() ? age : metadata + " · " + age;
         if (showDetails && !metadata.isEmpty()) card.writeMessage(5, browseRuns(metadata));
-        String duration = lengthText(video.duration);
+        String duration = video.live ? "LIVE" : lengthText(video.duration);
         if (!duration.isEmpty()) card.writeMessage(6, browseRuns(duration));
         card.writeMessage(7, new VideoListProto.NavigationData().setNavProperties(
                 new VideoListProto.NavigationData.NavData().setNavId(video.id)));
@@ -1790,7 +1797,12 @@ final class YoutubeiResponses {
         if (menu != null) card.writeBytes(14, menu);
         if (!duration.isEmpty()) {
             com.viitube.proxy.proto.ProtoWriter time = new com.viitube.proxy.proto.ProtoWriter();
-            time.writeMessage(1, browseRuns(duration));
+            VideoListProto.TextRuns text = browseRuns(duration);
+            if (video.live) {
+                text.getRun(0).setColor(0xffe62117);
+                time.writeInt32(2, 2);
+            }
+            time.writeMessage(1, text);
             card.writeBytes(12, rawField(121720768, time.toByteArray()));
         }
         return card.toByteArray();
@@ -2623,6 +2635,8 @@ final class YoutubeiResponses {
     static AndroidSearchProto.CompactVideoRenderer searchVideo(InnertubeEndpoint.Video video, long now) {
         long views = parseCount(video.views);
         AndroidSearchProto.AuthorData author = searchAuthor(video.channel, video.channelId);
+        AndroidSearchProto.TextRuns length = searchRuns(video.live ? "LIVE" : lengthText(video.duration));
+        if (video.live) length.getRun(0).setColor(0xffe62117);
         return new AndroidSearchProto.CompactVideoRenderer()
                 .setRawMenu(videoMenu(video.id, video.title))
                 .setVideoId(video.id)
@@ -2630,7 +2644,7 @@ final class YoutubeiResponses {
                 .setTitleData(searchRuns(video.title))
                 .setPublishedTimeText(searchRuns(relativeTime(video.published, now)))
                 .setViewCountText(searchRuns(fullCount(views, "view", "views")))
-                .setLengthText(searchRuns(lengthText(video.duration)))
+                .setLengthText(length)
                 .setShortViewCounts(searchRuns(shortCount(views, "views")))
                 .setShortAuthorData(author)
                 .setLongAuthorData(author)
@@ -2950,6 +2964,8 @@ final class YoutubeiResponses {
     /** Compact recommendation card on the watch page; publish time is omitted intentionally. */
     static AndroidFullNextProto.CompactVideoRenderer nextVideo(InnertubeEndpoint.Video video) {
         long views = parseCount(video.views);
+        AndroidFullNextProto.TextRuns length = nextRuns(video.live ? "LIVE" : lengthText(video.duration));
+        if (video.live) length.getRun(0).setColor(0xffe62117);
         AndroidFullNextProto.AuthorData.AuthorDataContent content =
                 new AndroidFullNextProto.AuthorData.AuthorDataContent().setAuthorDisplayName(video.channel);
         if (!video.channelId.isEmpty()) content.setNavigation(nextChannelNavigation(video.channelId));
@@ -2960,7 +2976,7 @@ final class YoutubeiResponses {
                 .setThumblist(nextThumbnails(hqThumbnail(video.id), 480, 360))
                 .setTitleData(nextRuns(video.title))
                 .setViewCountText(nextRuns(fullCount(views, "view", "views")))
-                .setLengthText(nextRuns(lengthText(video.duration)))
+                .setLengthText(length)
                 .setShortViewCounts(nextRuns(shortCount(views, "views")))
                 .setShortAuthorData(author)
                 .setLongAuthorData(author)
@@ -3446,7 +3462,10 @@ final class YoutubeiResponses {
                         .setLengthSeconds(InnertubeEndpoint.durationSecondsPublic(item.duration))
                         .setNavigation(new AndroidFullNextProto.NavigationData().setNavProperties(
                                 new AndroidFullNextProto.NavigationData.NavData().setNavId(item.id)));
-                setEndScreenDuration(entry, item.duration);
+                if (item.live && isClient143853()) {
+                    entry.setDurationBadge(durationBadge(item.duration, true));
+                } else if (item.live) entry.setLength(nextRuns("LIVE"));
+                else setEndScreenDuration(entry, item.duration);
                 endScreen.addResult(new AndroidFullNextProto.EndScreenItem().setVideo(entry));
             }
             overlay.setEndScreen(new AndroidFullNextProto.EndScreenSlot().setEndScreen(endScreen));
@@ -3461,9 +3480,16 @@ final class YoutubeiResponses {
     }
 
     private static byte[] durationBadge(String duration) {
-        String text = lengthText(duration);
+        return durationBadge(duration, false);
+    }
+
+    private static byte[] durationBadge(String duration, boolean live) {
+        String text = live ? "LIVE" : lengthText(duration);
         if (text.isEmpty()) return null;
-        return rawField(121720768, rawField(1, nextRuns(text).toByteArray()));
+        com.viitube.proxy.proto.ProtoWriter badge = new com.viitube.proxy.proto.ProtoWriter();
+        badge.writeMessage(1, nextRuns(text));
+        if (live) badge.writeInt32(2, 2);
+        return rawField(121720768, badge.toByteArray());
     }
 
     private static boolean useNativeUpNext(Queue queue, boolean inPlaylist,
@@ -3485,7 +3511,7 @@ final class YoutubeiResponses {
         overlay.writeInt32(8, 8);
         overlay.writeBytes(9, rawField(65153809, cancel.toByteArray()));
         overlay.writeBytes(10, rawField(65153809, play.toByteArray()));
-        byte[] badge = durationBadge(video.duration);
+        byte[] badge = durationBadge(video.duration, video.live);
         if (badge != null) overlay.writeBytes(16, badge);
         return rawField(92155347, overlay.toByteArray());
     }

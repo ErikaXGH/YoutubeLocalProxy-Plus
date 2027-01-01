@@ -232,7 +232,7 @@ port, with the same data as the GData feeds:
 | Request | Answer |
 | --- | --- |
 | `POST /youtubei/v1/browse` `FEwhat_to_watch` | Home. Apps from version 12 get one Home tab and navigate with the bottom bar (below); version 11 gets Home, Trending and Account tabs above the feed, older apps Home and Music. On 14.38.53, a native shortcut row opens YouTube Music (or its website) and YouTube Originals; the proxy Settings checkbox can hide it. Native scrolling chips are fetched from YouTube Home and use YouTube's browse filters when available; otherwise topics use YouTube search. Recently Uploaded retains upload-date sorting when offered without a browse filter, and All restores Home. Searches do not add chips. |
-| `browse` `FEtrending`, `FEmusic` | The popular chart and the region's music chart. In 14.38.53, the main Trending feed includes a native Creator on the Rise shelf after the first three videos. The proxy selects a creator from the reconstructed chart and loads their recent uploads; this is not YouTube's former official selection. |
+| `browse` `FEtrending`, `FEmusic` | The popular chart and the region's music chart. In 14.38.53, the main Trending feed includes a native Creator on the Rise shelf after the first three videos, featuring the number-one video and its creator from YouTube's regional Hype leaderboard. An unavailable leaderboard does not fall back to an unrelated trending creator. |
 | `browse` `FEsubscriptions`, `FElibrary`, `FEaccount` | Bottom-bar pages and account feeds. Versions 13+ are sent a sign-in prompt for signed-out subscriptions; sign in through the proxy's Settings first to supply its account session. |
 | `browse` `UC...` (or `@handle`) | Channel header (avatar, banner, subscribers), latest uploads, Videos, Community (apps from version 11) and Playlists tabs. Subscriber counts are shown as full numbers. Abbreviated upstream counts are expanded (for example, `1.38K` to `1,380`), but remain rounded estimates; missing digits cannot be recovered. |
 | `browse` `VL...` | Playlist header and up to 100 videos. |
@@ -249,6 +249,10 @@ this video** section below the description's category, separated by a short
 divider. It includes the available song, artist, album, writers and licensing
 details, plus the native **Learn more** link. Videos without credits do not show
 the section; the proxy does not infer music from the title or category.
+
+Active live streams have a native red **LIVE** thumbnail timestamp on 14.38.53
+feed cards. Upcoming broadcasts and completed live recordings are not marked
+live; regular video timestamps are unchanged.
 
 ### The 2017 apps (version 12 and newer)
 

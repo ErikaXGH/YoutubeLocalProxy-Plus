@@ -227,6 +227,7 @@ message videoWithContextRenderer {
             optional int32 live = 2;
         }
         repeated timeStatus time = 115279480;
+        repeated timeStatus nativeTime = 121720768;
     }
     repeated overlays overlay = 15;
     message style {

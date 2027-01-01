@@ -11,12 +11,18 @@ public final class AndroidSearchProto {
         /** proto: android_search.textRuns.textRun */
         public static final class TextRun extends ProtoMessage {
             private String mText = "";
+            private int mColor;
+            private boolean hasColor;
+            public TextRun setColor(int value) { mColor = value; hasColor = true; return this; }
+            public int getColor() { return mColor; }
+            public boolean hasColor() { return hasColor; }
             public TextRun setText(String value) { mText = value == null ? "" : value; return this; }
             public String getText() { return mText; }
 
             @Override
             public void writeTo(ProtoWriter writer) {
                 if (mText.length() > 0) writer.writeString(1, mText);
+                if (hasColor) writer.writeUInt32(8, mColor);
             }
 
             @Override
@@ -27,6 +33,11 @@ public final class AndroidSearchProto {
                         case 1:
                             if ((tag & 7) != 2) { reader.skip(tag); break; }
                             mText = reader.readString();
+                            break;
+                        case 8:
+                            if ((tag & 7) != 0) { reader.skip(tag); break; }
+                            mColor = reader.readInt32();
+                            hasColor = true;
                             break;
                         default:
                             reader.skip(tag);

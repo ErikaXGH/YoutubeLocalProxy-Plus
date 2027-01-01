@@ -2938,6 +2938,13 @@ public class InnertubeEndpoint implements Endpoint {
         if (!views.isEmpty()) video.views = views;
         String duration = details.optString("lengthSeconds", "");
         if (!duration.isEmpty()) video.duration = duration;
+        if (details.has("isLive")) video.live = details.optBoolean("isLive", false);
+        JSONObject broadcast = playerMetadata == null
+                ? null : playerMetadata.optJSONObject("liveBroadcastDetails");
+        if (broadcast != null && broadcast.has("isLiveNow")) {
+            video.live = broadcast.optBoolean("isLiveNow", false);
+        }
+        if (details.optBoolean("isUpcoming", false)) video.live = false;
         video.channel = details.optString("author", video.channel);
         video.channelId = details.optString("channelId", video.channelId);
         if (playerMetadata != null && video.category.isEmpty()) {
@@ -3134,6 +3141,18 @@ public class InnertubeEndpoint implements Endpoint {
         return result;
     }
 
+    static Video topHypedVideo(String region, Config config) throws Exception {
+        JSONObject payload = context(config).put("browseId", "FEhype_leaderboard");
+        payload.getJSONObject("context").getJSONObject("client")
+                .put("gl", region).put("clientVersion", "2.20261222.00.00");
+        List<Video> ranked = collectVideos(requestFast("browse", payload, config), 1);
+        if (ranked.isEmpty()) {
+            android.util.Log.i("InnertubeEndpoint", "No Hype leaderboard videos for " + region);
+            return null;
+        }
+        return ranked.get(0);
+    }
+
     private static void collectVideoObjects(Object node, List<Video> result, int limit) {
         if (result.size() >= limit) return;
         if (node instanceof JSONObject) {
@@ -3201,6 +3220,7 @@ public class InnertubeEndpoint implements Endpoint {
         if (video.views.isEmpty()) video.views = text(renderer.optJSONObject("shortViewCountText"));
         video.duration = text(renderer.optJSONObject("lengthText"));
         if (video.duration.isEmpty()) video.duration = renderer.optString("lengthSeconds", "");
+        video.live = isLiveVideo(renderer);
         video.published = text(renderer.optJSONObject("publishedTimeText"));
         JSONArray videoInfo = renderer.optJSONObject("videoInfo") == null
                 ? null : renderer.optJSONObject("videoInfo").optJSONArray("runs");
@@ -3218,6 +3238,24 @@ public class InnertubeEndpoint implements Endpoint {
         video.thumbnail = thumbnail(renderer);
         video.description = video.description.replace("\n", " ");
         return video;
+    }
+
+    static boolean isLiveVideo(JSONObject renderer) {
+        if (renderer == null) return false;
+        if (renderer.optBoolean("isUpcoming", false)) return false;
+        if (renderer.optBoolean("isLive", false)) return true;
+        List<JSONObject> badges = new ArrayList<JSONObject>();
+        for (String key : new String[]{"thumbnailOverlayTimeStatusRenderer",
+                "metadataBadgeRenderer", "thumbnailBadgeViewModel"}) {
+            collectObjects(renderer, key, badges, 32);
+        }
+        for (JSONObject badge : badges) {
+            String style = badge.optString("style", "");
+            if ("LIVE".equals(style) || "BADGE_STYLE_TYPE_LIVE_NOW".equals(style)) return true;
+            String label = badge.optString("text", "");
+            if ("LIVE".equalsIgnoreCase(label) || "NA \u017bYWO".equalsIgnoreCase(label)) return true;
+        }
+        return false;
     }
 
     /**
@@ -3281,6 +3319,7 @@ public class InnertubeEndpoint implements Endpoint {
     private static Video parseLockupVideo(JSONObject renderer) {
         Video video = new Video();
         video.id = renderer.optString("contentId", "");
+        video.live = isLiveVideo(renderer);
         JSONObject metadata = renderer.optJSONObject("metadata");
         JSONObject lockupMetadata = metadata == null
                 ? null : metadata.optJSONObject("lockupMetadataViewModel");
@@ -3805,6 +3844,7 @@ public class InnertubeEndpoint implements Endpoint {
         String published = "";
         String thumbnail = "";
         String category = "";
+        boolean live;
         final List<String[]> musicMetadataRows = new ArrayList<String[]>();
         /** Picture of the channel, as the feed answer carried it. */
         String channelAvatar = "";
@@ -3824,6 +3864,7 @@ public class InnertubeEndpoint implements Endpoint {
             copy.published = published;
             copy.thumbnail = thumbnail;
             copy.category = category;
+            copy.live = live;
             for (String[] row : musicMetadataRows) {
                 copy.musicMetadataRows.add(new String[]{row[0], row[1]});
             }

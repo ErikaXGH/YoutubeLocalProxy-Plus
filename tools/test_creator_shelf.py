@@ -31,18 +31,24 @@ class CreatorShelfCheck {
     static long parseCount(String s) { return Long.parseLong(s); }
     static String shortCount(long n, String unit) { return n + " " + unit; }
     static String hqThumbnail(String id) { return "https://example.com/" + id; }
+    static String avatarOrDefault(String value) { return value == null || value.isEmpty() ? "default" : value; }
     static class Config {}
     static class Context {}
     static class InnertubeEndpoint {
         static boolean complete = true;
+        static Video top;
+        static Video topHypedVideo(String region, Config config) { return top; }
         static boolean enrichVideos(List<Video> videos, Config config, Context context) { return complete; }
         static class Video {
             String id = "", title = "", channel = "", channelId = "", channelAvatar = "";
             String views = "0", published = "", duration = "", thumbnail = "";
+            boolean live;
             Video(String id, String title) { this.id = id; this.title = title; }
         }
     }
     static class ChannelEndpoint {
+        static class ChannelInfo { String avatar = ""; }
+        static ChannelInfo fetchProfileInfo(String id, Config config) { return new ChannelInfo(); }
         static final Map<String, Uploads> channels = new HashMap<String, Uploads>();
         static final Set<String> failures = new HashSet<String>();
         static class Uploads { List<InnertubeEndpoint.Video> videos = new ArrayList<InnertubeEndpoint.Video>(); }
@@ -188,20 +194,21 @@ class CreatorShelfCheck {
                 && !shouldLoadCreatorShelf(true, true, "", "")
                 && !shouldLoadCreatorShelf(true, false, "Gaming", "vtpcat:Gaming")
                 && !shouldLoadCreatorShelf(true, false, "", "vtpcat:unknown"), "scope isolation");
-        one.channelId = "bad"; one.channel = "Invalid";
-        two.channelId = uc1; two.channel = "Unavailable";
-        three.channelId = uc2; three.channel = "Creator"; three.channelAvatar = shelf.avatar;
-        ChannelEndpoint.failures.add(uc1);
-        ChannelEndpoint.Uploads uploads = new ChannelEndpoint.Uploads();
-        uploads.videos.add(new InnertubeEndpoint.Video("invalid", "Bad"));
-        uploads.videos.add(upload);
-        ChannelEndpoint.channels.put(uc2, uploads);
+        upload.channelId = uc2; upload.channel = "Creator"; upload.channelAvatar = shelf.avatar;
+        InnertubeEndpoint.top = upload;
         InnertubeEndpoint.complete = false;
-        YoutubeiResponses.CreatorShelf selected = loadCreatorShelf(trending, new Config(), new Context());
+        YoutubeiResponses.CreatorShelf selected = loadCreatorShelf("US", new Config(), new Context());
         check(selected != null && selected.channelId.equals(uc2) && selected.videos.size() == 1
-                && selected.videos.get(0) == upload && !selected.metadataComplete, "fallback and incomplete metadata");
-        ChannelEndpoint.channels.clear();
-        check(loadCreatorShelf(trending, new Config(), new Context()) == null, "missing uploads");
+                && selected.videos.get(0) == upload && !selected.metadataComplete,
+                "number one Hype video, not an ordinary trending creator");
+        InnertubeEndpoint.top = null;
+        check(loadCreatorShelf("US", new Config(), new Context()) == null,
+                "no fabricated fallback when leaderboard is missing");
+        upload.live = true;
+        ProtoReader liveCard = field(field(reader(creatorShelfVideo(upload, "Creator", 0)), 12), 121720768);
+        check(liveCard.readTag() == 16 && liveCard.readInt32() == 2, "LIVE native badge style");
+        ProtoReader liveText = field(field(liveCard, 1), 1);
+        check(liveText.readTag() == 10 && liveText.readString().equals("LIVE"), "LIVE timestamp");
     }
 }
 """
@@ -213,6 +220,7 @@ with tempfile.TemporaryDirectory() as directory:
     log = directory / "android/util/Log.java"
     log.parent.mkdir(parents=True)
     log.write_text("package android.util; public class Log { "
+                   "public static int w(String t, String m) { return 0; } "
                    "public static int w(String t, String m, Throwable e) { return 0; } "
                    "public static int i(String t, String m) { return 0; } }")
     subprocess.run(["javac", "-d", str(directory), *(str(p) for p in proto_dir.glob("*.java")),

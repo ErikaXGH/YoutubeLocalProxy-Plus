@@ -39,6 +39,7 @@ class FullBleedCardsCheck {
         static class Video {
             String id = "video", title = "title", channel = "channel", channelId = "UC1";
             String views = "123", published = "date", channelAvatar = "", duration = "1:23";
+            boolean live;
         }
     }
     static long parseCount(String s) { return Long.parseLong(s); }
@@ -222,6 +223,16 @@ class FullBleedCardsCheck {
         check(card.getByline().getRun(0).getText().contains("channel"), "byline");
         check(card.getThumbnail().getThumbCount() == 2 && card.hasAvatar(), "images");
         check(card.hasDuration() && card.getOverlayCount() == 1, "duration");
+        InnertubeEndpoint.Video live = new InnertubeEndpoint.Video();
+        live.live = true;
+        live.duration = "";
+        VideoListProto.VideoWithContextRenderer liveCard = VideoListProto.VideoWithContextRenderer.parseFrom(
+            browseFeedVideo(live, "", 0).toByteArray());
+        check(liveCard.getDuration().getRun(0).getText().equals("LIVE"), "active live timestamp");
+        check(liveCard.getOverlay(0).getNativeTimeCount() == 1
+            && liveCard.getOverlay(0).getNativeTime(0).getLive() == 2,
+            "native red LIVE style survives serialization");
+        check(liveCard.getOverlay(0).getTimeCount() == 0, "no conflicting regular timestamp");
         setClientVersion(14, "14.38.52");
         check(autoplaySettings().length == 0, "other clients settings unchanged");
         check(item("3:48").getFeedVideoCount() == 1, "static cards on other clients");
