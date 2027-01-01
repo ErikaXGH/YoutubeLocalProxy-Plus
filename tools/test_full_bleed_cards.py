@@ -48,7 +48,7 @@ class FullBleedCardsCheck {
             int watched;
         }
     }
-    static class WatchProgress { static byte[] overlay(String id, int reported) { return null; } }
+    static class WatchProgress { static byte[] overlay(String id, int reported, boolean account) { return null; } }
     static long parseCount(String s) { return Long.parseLong(s); }
     static String shortCount(long n, String unit) { return n + " " + unit; }
     static String fullCount(long n, String singular, String plural) { return n + " " + plural; }
@@ -199,6 +199,15 @@ class FullBleedCardsCheck {
         }
     }
     public static void main(String[] args) throws Exception {
+        VideoListProto.CompactVideoRenderer channelCard =
+                new VideoListProto.CompactVideoRenderer()
+                    .setShortViewCounts(browseRuns("123 views"))
+                    .setPublishedTimeText(browseRuns("2 days ago"));
+        VideoListProto.CompactVideoRenderer decoded =
+                VideoListProto.CompactVideoRenderer.parseFrom(channelCard.toByteArray());
+        check(decoded.getShortViewCounts().getRun(0).getText().equals("123 views")
+                && decoded.getPublishedTimeText().getRun(0).getText().equals("2 days ago"),
+                "channel view counts and date survive serialization");
         check(!card().hasCardStyle(), "unknown version");
         setClientVersion(14, "14.38.53");
         settings();

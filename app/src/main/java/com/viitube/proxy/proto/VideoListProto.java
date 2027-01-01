@@ -963,6 +963,7 @@ public final class VideoListProto {
             if (mNavData != null) writer.writeMessage(8, mNavData);
             if (mLongAuthorData != null) writer.writeMessage(10, mLongAuthorData);
             if (mAuthorAvatar != null) writer.writeMessage(14, mAuthorAvatar);
+            if (mShortViewCounts != null) writer.writeMessage(23, mShortViewCounts);
             if (mRawMenu != null) writer.writeBytes(25, mRawMenu);
             if (mRawOverlay != null) writer.writeBytes(32, mRawOverlay);
         }

@@ -78,7 +78,11 @@ final class WatchProgress {
 
     /** The native resume-playback thumbnail overlay, or null for an unwatched video. */
     static byte[] overlay(String videoId, int reported) {
-        int percent = percent(videoId, reported);
+        return overlay(videoId, reported, false);
+    }
+
+    static byte[] overlay(String videoId, int reported, boolean account) {
+        int percent = account ? Math.max(0, Math.min(100, reported)) : percent(videoId, reported);
         if (percent == 0) return null;
         ProtoWriter resume = new ProtoWriter();
         resume.writeInt32(1, percent);

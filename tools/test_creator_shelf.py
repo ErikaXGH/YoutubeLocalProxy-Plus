@@ -19,6 +19,7 @@ def extract(source, signature, start=0):
 tab = "    private static VideoListProto.Root.ResponseBody.SingleColumnBrowseResultsRenderer.Tabs tab("
 second_tab = responses.index(tab, responses.index(tab) + 1)
 java = """
+package com.viitube.proxy;
 import com.viitube.proxy.proto.*;
 import java.util.*;
 class CreatorShelfCheck {
@@ -34,6 +35,7 @@ class CreatorShelfCheck {
     static String hqThumbnail(String id) { return "https://example.com/" + id; }
     static String avatarOrDefault(String value) { return value == null || value.isEmpty() ? "default" : value; }
     static class Config {}
+    static class YouTubeAuth { static boolean signedIn() { return true; } }
     static class Context {}
     static class InnertubeEndpoint {
         static boolean complete = true;
@@ -45,6 +47,7 @@ class CreatorShelfCheck {
             String id = "", title = "", channel = "", channelId = "", channelAvatar = "";
             String views = "0", published = "", duration = "", thumbnail = "", concurrentViewers = "";
             boolean live;
+            int watched;
             Video(String id, String title) { this.id = id; this.title = title; }
             Video copy() { return new Video(id, title); }
         }
@@ -250,6 +253,6 @@ with tempfile.TemporaryDirectory() as directory:
                    "public static int w(String t, String m, Throwable e) { return 0; } "
                    "public static int i(String t, String m) { return 0; } }")
     subprocess.run(["javac", "-d", str(directory), *(str(p) for p in proto_dir.glob("*.java")),
-                    str(log), str(test)], check=True)
-    subprocess.run(["java", "-cp", str(directory), "CreatorShelfCheck"], check=True)
+                    str(proto_dir.parent / "WatchProgress.java"), str(log), str(test)], check=True)
+    subprocess.run(["java", "-cp", str(directory), "com.viitube.proxy.CreatorShelfCheck"], check=True)
 print("Creator shelf checks passed")

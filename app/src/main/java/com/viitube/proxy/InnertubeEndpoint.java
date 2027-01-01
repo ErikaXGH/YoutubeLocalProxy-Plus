@@ -3290,7 +3290,7 @@ public class InnertubeEndpoint implements Endpoint {
         collectObjects(renderer, "thumbnailOverlayResumePlaybackRenderer", bars, 1);
         if (!bars.isEmpty()) return bars.get(0).optInt("percentDurationWatched", 0);
         collectObjects(renderer, "thumbnailOverlayProgressBarViewModel", bars, 1);
-        return bars.isEmpty() ? 0 : bars.get(0).optInt("startPercent", 0);
+        return bars.isEmpty() ? 0 : (int) Math.round(bars.get(0).optDouble("endPercent", 0));
     }
 
     static boolean isLiveVideo(JSONObject renderer) {

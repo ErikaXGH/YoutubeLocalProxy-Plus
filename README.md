@@ -266,12 +266,15 @@ python3 tools/patch_youtube_suggestions.py youtube.apk patched.apk \
 ```
 
 Use the key that signed the installed app to update it in place. The same patch also
-closes the info card panel when a card is tapped, and makes its X work; rebuild an
-APK patched with an earlier version of the tool.
+resets the info card panel when leaving or changing videos, cancels stale opening
+animations, and makes its X close it even without an attached controller. Rebuild
+an APK patched with an earlier version of the tool.
 
-Thumbnails show the red watch-progress bar for videos watched through the proxy. It
-is tracked on the phone (watch pings are not forwarded to YouTube); progress YouTube
-reports for a signed-in account is shown where available. Some videos below the
+Thumbnails, including Library's Recent shelf, show the native red watch-progress
+bar. When signed in, it uses only the progress YouTube reports for the account;
+missing account progress is not replaced with local history. Signed-out progress
+is tracked on the phone. Watch pings are not forwarded to YouTube, so local playback
+does not update the account's progress. Some videos below the
 player read **Recommended for you** instead of their view count. Playlist info cards
 show their number of videos. None of this has been verified on a device.
 

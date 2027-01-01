@@ -16,6 +16,7 @@ def extract(signature):
 
 
 java = """
+package com.viitube.proxy;
 import com.viitube.proxy.proto.*;
 import java.util.*;
 class LibraryRowsCheck {
@@ -38,6 +39,7 @@ class LibraryRowsCheck {
         static class Video {
             String id, title, channel = "Channel", views = "123", published = "", duration = "1:23", thumbnail = "", concurrentViewers = "";
             boolean live;
+            int watched;
             Video(String id, String title) { this.id = id; this.title = title; }
         }
     }
@@ -216,6 +218,8 @@ class LibraryRowsCheck {
         List<InnertubeEndpoint.Video> history = Arrays.asList(
                 new InnertubeEndpoint.Video("first", "First video"),
                 new InnertubeEndpoint.Video("second", "Second video"));
+        history.get(0).watched = 37;
+        WatchProgress.ping("first", "90", "", "100");
         byte[] response = library(playlists, true, "UCowner", history, 0);
         VideoListProto.Root recent = VideoListProto.Root.parseFrom(response);
         VideoListProto.Root.ResponseBody.SingleColumnBrowseResultsRenderer.Tabs.TabRenderer
@@ -250,6 +254,19 @@ class LibraryRowsCheck {
             check(watch.readTag() == 10 && watch.readString().equals(id), "watch endpoint");
             check(field(card, 14) != null, "recent video menu");
             text(field(field(reader(cardBytes), 12), 121720768), 1, "1:23");
+            ProtoReader overlays = reader(cardBytes);
+            int percent = 0;
+            while (overlays.hasMore()) {
+                int tag = overlays.readTag();
+                if ((tag >>> 3) != 12) { overlays.skip(tag); continue; }
+                ProtoReader resume = field(overlays.readMessage(), 110282477);
+                if (resume != null) {
+                    check(resume.readTag() == 8, "resume percent field");
+                    percent = resume.readInt32();
+                }
+            }
+            check(percent == (id.equals("first") ? 37 : 0),
+                    "Recent uses account progress, not local playback");
         }
         check(field(list, 1) == null, "recent item count");
         List<InnertubeEndpoint.Video> many = new ArrayList<InnertubeEndpoint.Video>(history);
@@ -312,7 +329,8 @@ public class Base64 {
     }
 }
 """)
-    subprocess.run(["javac", "-d", str(directory), *(str(p) for p in proto_dir.glob("*.java")), str(test), str(base64)],
+    subprocess.run(["javac", "-d", str(directory), *(str(p) for p in proto_dir.glob("*.java")),
+                   str(proto_dir.parent / "WatchProgress.java"), str(test), str(base64)],
                    check=True)
-    subprocess.run(["java", "-cp", str(directory), "LibraryRowsCheck"], check=True)
+    subprocess.run(["java", "-cp", str(directory), "com.viitube.proxy.LibraryRowsCheck"], check=True)
 print("Library row checks passed")

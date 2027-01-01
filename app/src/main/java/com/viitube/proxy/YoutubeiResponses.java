@@ -417,7 +417,7 @@ final class YoutubeiResponses {
         VideoListProto.TextRuns length = browseRuns(video.live ? "LIVE" : lengthText(video.duration));
         if (video.live) length.getRun(0).setColor(0xffe62117);
         return new VideoListProto.CompactVideoRenderer()
-                .setRawOverlay(WatchProgress.overlay(video.id, video.watched))
+                .setRawOverlay(WatchProgress.overlay(video.id, video.watched, YouTubeAuth.signedIn()))
                 .setRawMenu(videoMenu(video.id, video.title))
                 .setVideoId(video.id)
                 .setThumblist(browseThumbnails(hqThumbnail(video.id), 480, 360))
@@ -664,7 +664,7 @@ final class YoutubeiResponses {
             else overlay.addTime(time);
             card.addOverlay(overlay);
         }
-        card.setRawOverlay(WatchProgress.overlay(video.id, video.watched));
+        card.setRawOverlay(WatchProgress.overlay(video.id, video.watched, YouTubeAuth.signedIn()));
         return card;
     }
 
@@ -1832,6 +1832,8 @@ final class YoutubeiResponses {
             time.writeMessage(1, text);
             card.writeBytes(12, rawField(121720768, time.toByteArray()));
         }
+        byte[] progress = WatchProgress.overlay(video.id, video.watched, YouTubeAuth.signedIn());
+        if (progress != null) card.writeBytes(12, progress);
         return card.toByteArray();
     }
 
@@ -2687,7 +2689,7 @@ final class YoutubeiResponses {
         AndroidSearchProto.TextRuns length = searchRuns(video.live ? "LIVE" : lengthText(video.duration));
         if (video.live) length.getRun(0).setColor(0xffe62117);
         return new AndroidSearchProto.CompactVideoRenderer()
-                .setRawOverlay(WatchProgress.overlay(video.id, video.watched))
+                .setRawOverlay(WatchProgress.overlay(video.id, video.watched, YouTubeAuth.signedIn()))
                 .setRawMenu(videoMenu(video.id, video.title))
                 .setVideoId(video.id)
                 .setThumblist(searchThumbnails(hqThumbnail(video.id), 480, 360))
@@ -3022,7 +3024,7 @@ final class YoutubeiResponses {
         // Some suggestions say why they are there instead of how often they were seen.
         boolean recommended = !video.live && (video.id.hashCode() & 0x7fffffff) % 5 == 0;
         return new AndroidFullNextProto.CompactVideoRenderer()
-                .setRawOverlay(WatchProgress.overlay(video.id, video.watched))
+                .setRawOverlay(WatchProgress.overlay(video.id, video.watched, YouTubeAuth.signedIn()))
                 .setRawMenu(videoMenu(video.id, video.title))
                 .setVideoId(video.id)
                 .setThumblist(nextThumbnails(hqThumbnail(video.id), 480, 360))

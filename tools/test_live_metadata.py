@@ -37,6 +37,10 @@ stubs["object_stub"] = stubs["object_stub"].replace(
     "public boolean has(String k) { return values.containsKey(k); } "
     "public boolean optBoolean(String k, boolean fallback) { "
     "Object v = opt(k); return v instanceof Boolean ? (Boolean) v : fallback; } "
+    "public int optInt(String k, int fallback) { "
+    "Object v = opt(k); return v instanceof Number ? ((Number) v).intValue() : fallback; } "
+    "public double optDouble(String k, double fallback) { "
+    "Object v = opt(k); return v instanceof Number ? ((Number) v).doubleValue() : fallback; } "
     "public Iterator<String> keys()",
 )
 
@@ -63,7 +67,6 @@ class LiveMetadataCheck {
         return server;
     }
     static boolean isValidVideoId(String id) { return id.matches("[A-Za-z0-9_-]{11}"); }
-    static int watchedPercent(JSONObject renderer) { return 0; }
     static boolean containsVideo(List<Video> videos, String id) {
         for (Video video : videos) if (video.id.equals(id)) return true;
         return false;
@@ -81,6 +84,7 @@ class LiveMetadataCheck {
     static class InnertubeEndpoint { static class Video extends LiveMetadataCheck.Video {} }
 """ + "\n".join(extract(signature) for signature in (
     "    static boolean isLiveVideo(",
+    "    static int watchedPercent(",
     "    static Video parseVideo(JSONObject renderer)",
     "    static Video parseVideo(JSONObject renderer,",
     "    private static Video parseLockupVideo(",
@@ -101,6 +105,13 @@ class LiveMetadataCheck {
         if (!value) throw new AssertionError(message);
     }
     public static void main(String[] args) throws Exception {
+        check(watchedPercent(new JSONObject().put("thumbnailOverlays", new JSONArray().put(
+            new JSONObject().put("thumbnailOverlayResumePlaybackRenderer",
+                new JSONObject().put("percentDurationWatched", 42))))) == 42,
+            "account resume playback");
+        check(watchedPercent(new JSONObject().put("thumbnailOverlayProgressBarViewModel",
+            new JSONObject().put("startPercent", 0).put("endPercent", 62.5))) == 63,
+            "modern account progress uses endPercent");
         check(!isLiveVideo(new JSONObject()), "unknown duration is not live");
         check(!isLiveVideo(new JSONObject().put("isUpcoming", true).put("isLive", true)),
             "upcoming is not active");

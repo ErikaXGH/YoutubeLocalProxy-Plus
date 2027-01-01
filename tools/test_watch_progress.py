@@ -19,6 +19,8 @@ public class WatchProgressCheck {
         WatchProgress.ping("aaaaaaaaaaa", "30.5,60", "", "120");
         check(WatchProgress.percent("aaaaaaaaaaa", 0) == 50, "latest position wins");
         check(WatchProgress.overlay("aaaaaaaaaaa", 0).length > 0, "watched video has a bar");
+        check(WatchProgress.overlay("aaaaaaaaaaa", 0, true) == null,
+                "missing account progress does not use local history");
         WatchProgress.ping("bbbbbbbbbbb", "", "bad", "120");
         check(WatchProgress.overlay("bbbbbbbbbbb", 0) == null, "malformed ping is ignored");
         check(store.length() > 0, "progress is saved");
