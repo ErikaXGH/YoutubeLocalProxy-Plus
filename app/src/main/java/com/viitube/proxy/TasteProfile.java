@@ -117,6 +117,7 @@ final class TasteProfile {
     }
 
     synchronized void forget() {
+        WatchProgress.forget();
         queries.clear();
         channels.clear();
         videos.clear();

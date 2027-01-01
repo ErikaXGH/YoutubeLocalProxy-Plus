@@ -49,6 +49,7 @@ class LiveMetadataCheck {
         String id="", title="", description="", views="", duration="", channel="", channelId="";
         String category="", published="", concurrentViewers="", thumbnail="", channelAvatar="";
         boolean live;
+        int watched;
     }
     static JSONObject server;
     static JSONObject context(Config config) {
@@ -62,6 +63,7 @@ class LiveMetadataCheck {
         return server;
     }
     static boolean isValidVideoId(String id) { return id.matches("[A-Za-z0-9_-]{11}"); }
+    static int watchedPercent(JSONObject renderer) { return 0; }
     static boolean containsVideo(List<Video> videos, String id) {
         for (Video video : videos) if (video.id.equals(id)) return true;
         return false;

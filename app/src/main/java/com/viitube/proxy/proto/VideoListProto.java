@@ -947,6 +947,10 @@ public final class VideoListProto {
         private byte[] mRawMenu;
         public CompactVideoRenderer setRawMenu(byte[] value) { mRawMenu = value; return this; }
 
+        // Hand-added: thumbnailOverlays 32, here only the resume-playback bar.
+        private byte[] mRawOverlay;
+        public CompactVideoRenderer setRawOverlay(byte[] value) { mRawOverlay = value; return this; }
+
         @Override
         public void writeTo(ProtoWriter writer) {
             if (mVideoId.length() > 0) writer.writeString(1, mVideoId);
@@ -959,8 +963,8 @@ public final class VideoListProto {
             if (mNavData != null) writer.writeMessage(8, mNavData);
             if (mLongAuthorData != null) writer.writeMessage(10, mLongAuthorData);
             if (mAuthorAvatar != null) writer.writeMessage(14, mAuthorAvatar);
-            if (mShortViewCounts != null) writer.writeMessage(23, mShortViewCounts);
             if (mRawMenu != null) writer.writeBytes(25, mRawMenu);
+            if (mRawOverlay != null) writer.writeBytes(32, mRawOverlay);
         }
 
         @Override
@@ -2427,6 +2431,9 @@ public final class VideoListProto {
         private VideoListProto.VideoWithContextRenderer.ChannelAvatar mAvatar;
         private byte[] mRawMenu;
         private VideoListProto.VideoWithContextRenderer.Style mCardStyle;
+        // Hand-added: one more entry of overlay 15, the resume-playback bar, written as it is.
+        private byte[] mRawOverlay;
+        public VideoWithContextRenderer setRawOverlay(byte[] value) { mRawOverlay = value; return this; }
         private final java.util.List<VideoListProto.VideoWithContextRenderer.Overlays> mOverlay = new java.util.ArrayList<VideoListProto.VideoWithContextRenderer.Overlays>();
         public VideoWithContextRenderer setTitle(VideoListProto.TextRuns value) { mTitle = value; return this; }
         public VideoListProto.TextRuns getTitle() { return mTitle; }
@@ -2477,6 +2484,7 @@ public final class VideoListProto {
             if (mVideoId.length() > 0) writer.writeString(14, mVideoId);
             if (mAvatar != null) writer.writeMessage(16, mAvatar);
             for (int i = 0; i < mOverlay.size(); i++) writer.writeMessage(15, mOverlay.get(i));
+            if (mRawOverlay != null) writer.writeBytes(15, mRawOverlay);
             if (mCardStyle != null) writer.writeMessage(26, mCardStyle);
         }
 

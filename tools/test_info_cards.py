@@ -164,6 +164,9 @@ class InfoCardsCheck {
         card = collection.getCard(0).getCard();
         check(card.getContent().getPlaylist().getTitle().getSimpleText().equals("Creator playlist"),
                 "playlist title");
+        check(card.getContent().getPlaylist().getBadge().getSimpleText().equals("10")
+                && card.getContent().getPlaylist().getVideoCount().getSimpleText().equals("10 videos"),
+                "playlist video count on thumbnail and below title");
         wire = new ProtoReader(card.toByteArray(), 0, card.toByteArray().length);
         action = field(field(field(wire, 2), 70870226), 8);
         action = field(action, 48687757);

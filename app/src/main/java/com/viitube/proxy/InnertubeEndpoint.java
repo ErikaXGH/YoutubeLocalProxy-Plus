@@ -3281,7 +3281,16 @@ public class InnertubeEndpoint implements Endpoint {
         video.channelAvatar = channelAvatar(renderer);
         video.thumbnail = thumbnail(renderer);
         video.description = video.description.replace("\n", " ");
+        video.watched = watchedPercent(renderer);
         return video;
+    }
+
+    static int watchedPercent(JSONObject renderer) {
+        List<JSONObject> bars = new ArrayList<JSONObject>();
+        collectObjects(renderer, "thumbnailOverlayResumePlaybackRenderer", bars, 1);
+        if (!bars.isEmpty()) return bars.get(0).optInt("percentDurationWatched", 0);
+        collectObjects(renderer, "thumbnailOverlayProgressBarViewModel", bars, 1);
+        return bars.isEmpty() ? 0 : bars.get(0).optInt("startPercent", 0);
     }
 
     static boolean isLiveVideo(JSONObject renderer) {
@@ -3437,6 +3446,7 @@ public class InnertubeEndpoint implements Endpoint {
         if (video.channelId.isEmpty()) video.channelId = findFirst(renderer, "browseId");
         video.channelAvatar = channelAvatar(renderer);
         video.description = "";
+        video.watched = watchedPercent(renderer);
         JSONObject contentImage = renderer.optJSONObject("contentImage");
         JSONObject thumbnailModel = contentImage == null
                 ? null : contentImage.optJSONObject("thumbnailViewModel");
@@ -3913,6 +3923,8 @@ public class InnertubeEndpoint implements Endpoint {
         String category = "";
         boolean live;
         String concurrentViewers = "";
+        /** Percent the account has watched, as YouTube reported it. */
+        int watched;
         final List<String[]> musicMetadataRows = new ArrayList<String[]>();
         /** Picture of the channel, as the feed answer carried it. */
         String channelAvatar = "";
@@ -3934,6 +3946,7 @@ public class InnertubeEndpoint implements Endpoint {
             copy.category = category;
             copy.live = live;
             copy.concurrentViewers = concurrentViewers;
+            copy.watched = watched;
             for (String[] row : musicMetadataRows) {
                 copy.musicMetadataRows.add(new String[]{row[0], row[1]});
             }

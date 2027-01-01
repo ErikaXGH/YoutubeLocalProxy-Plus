@@ -1873,7 +1873,11 @@ public final class AndroidPlayerProto {
                                 private AndroidPlayerProto.TextRuns mTitle;
                                 private AndroidPlayerProto.TextRuns mChannel;
                                 private AndroidPlayerProto.TextRuns mVideoCount;
+                                private AndroidPlayerProto.TextRuns mBadge;
                                 private byte[] mEndpoint = EMPTY_BYTES;
+                                public PlaylistCard setBadge(AndroidPlayerProto.TextRuns value) { mBadge = value; return this; }
+                                public AndroidPlayerProto.TextRuns getBadge() { return mBadge; }
+                                public boolean hasBadge() { return mBadge != null; }
                                 public PlaylistCard setThumbnail(AndroidPlayerProto.Root.InfoCards.Collection.CardContainer.Card.Content.VideoCard.ThumbnailList value) { mThumbnail = value; return this; }
                                 public AndroidPlayerProto.Root.InfoCards.Collection.CardContainer.Card.Content.VideoCard.ThumbnailList getThumbnail() { return mThumbnail; }
                                 public boolean hasThumbnail() { return mThumbnail != null; }
@@ -1892,6 +1896,7 @@ public final class AndroidPlayerProto {
                                 @Override
                                 public void writeTo(ProtoWriter writer) {
                                     if (mThumbnail != null) writer.writeMessage(3, mThumbnail);
+                                    if (mBadge != null) writer.writeMessage(4, mBadge);
                                     if (mTitle != null) writer.writeMessage(5, mTitle);
                                     if (mChannel != null) writer.writeMessage(6, mChannel);
                                     if (mVideoCount != null) writer.writeMessage(7, mVideoCount);
@@ -1907,6 +1912,11 @@ public final class AndroidPlayerProto {
                                                 if ((tag & 7) != 2) { reader.skip(tag); break; }
                                                 if (mThumbnail == null) mThumbnail = new AndroidPlayerProto.Root.InfoCards.Collection.CardContainer.Card.Content.VideoCard.ThumbnailList();
                                                 mThumbnail.mergeFrom(reader.readMessage());
+                                                break;
+                                            case 4:
+                                                if ((tag & 7) != 2) { reader.skip(tag); break; }
+                                                if (mBadge == null) mBadge = new AndroidPlayerProto.TextRuns();
+                                                mBadge.mergeFrom(reader.readMessage());
                                                 break;
                                             case 5:
                                                 if ((tag & 7) != 2) { reader.skip(tag); break; }

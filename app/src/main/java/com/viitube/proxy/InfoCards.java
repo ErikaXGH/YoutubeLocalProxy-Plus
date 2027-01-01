@@ -6,6 +6,8 @@ import com.viitube.proxy.proto.AndroidPlayerProto.Root.InfoCards.Collection.Card
 import com.viitube.proxy.proto.AndroidPlayerProto.Root.InfoCards.Collection.CardContainer.Card;
 import com.viitube.proxy.proto.AndroidPlayerProto.Root.InfoCards.Collection.CardContainer.Card.Content.VideoCard;
 import com.viitube.proxy.proto.ProtoWriter;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -157,6 +159,7 @@ final class InfoCards {
     private static final int VIDEO = 1;
     private static final int PLAYLIST = 2;
     private static final int CHANNEL = 3;
+    private static final Pattern NUMBER = Pattern.compile("[0-9]+(?:[.,][0-9]+)*");
 
     private static final class Item {
         int type;
@@ -175,9 +178,15 @@ final class InfoCards {
                         .setThumbnail(thumbnails(images)).setChannel(formatted(byline))
                         .setViews(formatted(count)).setLength(formatted(length)));
             } else if (type == PLAYLIST) {
-                content.setPlaylist(new Card.Content.PlaylistCard().setTitle(formatted(title))
-                        .setEndpoint(endpoint).setThumbnail(thumbnails(images))
-                        .setChannel(formatted(byline)).setVideoCount(formatted(count)));
+                Card.Content.PlaylistCard playlist = new Card.Content.PlaylistCard()
+                        .setTitle(formatted(title)).setEndpoint(endpoint)
+                        .setThumbnail(thumbnails(images)).setChannel(formatted(byline));
+                // The number over the thumbnail is a separate field from the line below the title.
+                Matcher number = NUMBER.matcher(count);
+                if (number.find()) playlist.setBadge(formatted(number.group()));
+                playlist.setVideoCount(formatted(count.matches("[0-9.,]+")
+                        ? count + (count.equals("1") ? " video" : " videos") : count));
+                content.setPlaylist(playlist);
             } else {
                 content.setChannel(new Card.Content.ChannelCard().setTitle(formatted(title))
                         .setEndpoint(endpoint).setThumbnail(thumbnails(images))
@@ -219,10 +228,27 @@ final class InfoCards {
                 renderer.optJSONObject(prefix + "Thumbnail"));
         if (item == null) return null;
         item.byline = text(renderer.optJSONObject("channelName"));
-        item.count = text(renderer.optJSONObject(type == VIDEO ? "viewCountText"
-                : type == PLAYLIST ? "videoCountText" : "channelSubscriberCount"));
+        item.count = type == PLAYLIST ? playlistSize(renderer) : text(renderer.optJSONObject(
+                type == VIDEO ? "viewCountText" : "channelSubscriberCount"));
         item.length = text(renderer.optJSONObject("lengthString"));
         return item;
+    }
+
+    /** The size of a playlist, which may only be written over its thumbnail. */
+    private static String playlistSize(JSONObject playlist) {
+        for (String name : new String[] {"videoCountText", "videoCountShortText", "thumbnailText"}) {
+            String size = text(playlist.optJSONObject(name));
+            if (!size.isEmpty()) return size;
+        }
+        JSONArray overlays = playlist.optJSONArray("thumbnailOverlays");
+        for (int i = 0; overlays != null && i < overlays.length(); i++) {
+            for (String name : new String[] {"thumbnailOverlaySidePanelRenderer",
+                    "thumbnailOverlayBottomPanelRenderer"}) {
+                String size = text(child(child(overlays.optJSONObject(i), name), "text"));
+                if (!size.isEmpty()) return size;
+            }
+        }
+        return playlist.optString("videoCount", "");
     }
 
     /** One card of the description's list: a video, playlist, channel or link. */
@@ -253,8 +279,8 @@ final class InfoCards {
         Item item = item(type, text(lockup.optJSONObject("title")), endpoint, images);
         if (item == null) return null;
         item.byline = text(lockup.optJSONObject("shortBylineText"));
-        item.count = text(lockup.optJSONObject(type == VIDEO ? "metadataDetails"
-                : type == PLAYLIST ? "videoCountText" : "subtitle"));
+        item.count = type == PLAYLIST ? playlistSize(lockup) : text(lockup.optJSONObject(
+                type == VIDEO ? "metadataDetails" : "subtitle"));
         item.length = text(lockup.optJSONObject("lengthText"));
         return item;
     }

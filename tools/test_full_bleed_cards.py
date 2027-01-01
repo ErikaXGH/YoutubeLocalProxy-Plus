@@ -45,8 +45,10 @@ class FullBleedCardsCheck {
             String id = "video", title = "title", channel = "channel", channelId = "UC1";
             String views = "123", published = "date", channelAvatar = "", duration = "1:23", concurrentViewers = "";
             boolean live;
+            int watched;
         }
     }
+    static class WatchProgress { static byte[] overlay(String id, int reported) { return null; } }
     static long parseCount(String s) { return Long.parseLong(s); }
     static String shortCount(long n, String unit) { return n + " " + unit; }
     static String fullCount(long n, String singular, String plural) { return n + " " + plural; }

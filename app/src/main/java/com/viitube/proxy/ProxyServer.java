@@ -45,6 +45,7 @@ public class ProxyServer extends NanoHTTPD {
         // One thread per request is what NanoHTTPD does on its own, and the apps make a lot of
         // them; the threads are kept and reused here instead of being created and thrown away.
         setAsyncRunner(new PooledRunner());
+        WatchProgress.init(new java.io.File(context.getFilesDir(), "watched.txt"));
         registerRoutes();
     }
 
@@ -92,6 +93,7 @@ public class ProxyServer extends NanoHTTPD {
         register("/proxy/account", new ProxyLoginEndpoint());
         register("/proxy/signedin", new ProxyLoginEndpoint());
         register("/proxy/raw", new RawEndpoint());
+        register("/proxy/stats", new StatsEndpoint());
         register("/proxy/icon/*", new IconEndpoint());
         register("/feeds/api/standardfeeds/*/most_popular", new MostPopularEndpoint());
         register("/feeds/api/standardfeeds/*/most_popular/*", new MostPopularEndpoint());

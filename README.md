@@ -265,7 +265,15 @@ python3 tools/patch_youtube_suggestions.py youtube.apk patched.apk \
     --key testkey.pk8 --cert testkey.x509.pem
 ```
 
-Use the key that signed the installed app to update it in place.
+Use the key that signed the installed app to update it in place. The same patch also
+closes the info card panel when a card is tapped, and makes its X work; rebuild an
+APK patched with an earlier version of the tool.
+
+Thumbnails show the red watch-progress bar for videos watched through the proxy. It
+is tracked on the phone (watch pings are not forwarded to YouTube); progress YouTube
+reports for a signed-in account is shown where available. Some videos below the
+player read **Recommended for you** instead of their view count. Playlist info cards
+show their number of videos. None of this has been verified on a device.
 
 On 14.38.53, the creator's channel watermark appears in the bottom right of the
 fullscreen player and creator end screens offer their video, playlist and channel

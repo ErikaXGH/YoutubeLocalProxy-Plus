@@ -115,6 +115,7 @@ final class YoutubeiResponses {
         if ("Purchases".equals(english)) return "Zakupy";
         if ("Popular on YouTube".equals(english)) return "Popularne w YouTube";
         if ("Recommended".equals(english)) return "Polecane";
+        if ("Recommended for you".equals(english)) return "Polecane dla Ciebie";
         if ("Latest from".equals(english)) return "Najnowsze od";
         if ("My videos".equals(english)) return "Moje filmy";
         if ("Notifications".equals(english)) return "Powiadomienia";
@@ -416,6 +417,7 @@ final class YoutubeiResponses {
         VideoListProto.TextRuns length = browseRuns(video.live ? "LIVE" : lengthText(video.duration));
         if (video.live) length.getRun(0).setColor(0xffe62117);
         return new VideoListProto.CompactVideoRenderer()
+                .setRawOverlay(WatchProgress.overlay(video.id, video.watched))
                 .setRawMenu(videoMenu(video.id, video.title))
                 .setVideoId(video.id)
                 .setThumblist(browseThumbnails(hqThumbnail(video.id), 480, 360))
@@ -662,6 +664,7 @@ final class YoutubeiResponses {
             else overlay.addTime(time);
             card.addOverlay(overlay);
         }
+        card.setRawOverlay(WatchProgress.overlay(video.id, video.watched));
         return card;
     }
 
@@ -2684,6 +2687,7 @@ final class YoutubeiResponses {
         AndroidSearchProto.TextRuns length = searchRuns(video.live ? "LIVE" : lengthText(video.duration));
         if (video.live) length.getRun(0).setColor(0xffe62117);
         return new AndroidSearchProto.CompactVideoRenderer()
+                .setRawOverlay(WatchProgress.overlay(video.id, video.watched))
                 .setRawMenu(videoMenu(video.id, video.title))
                 .setVideoId(video.id)
                 .setThumblist(searchThumbnails(hqThumbnail(video.id), 480, 360))
@@ -3015,14 +3019,19 @@ final class YoutubeiResponses {
                 new AndroidFullNextProto.AuthorData.AuthorDataContent().setAuthorDisplayName(video.channel);
         if (!video.channelId.isEmpty()) content.setNavigation(nextChannelNavigation(video.channelId));
         AndroidFullNextProto.AuthorData author = new AndroidFullNextProto.AuthorData().setAc(content);
+        // Some suggestions say why they are there instead of how often they were seen.
+        boolean recommended = !video.live && (video.id.hashCode() & 0x7fffffff) % 5 == 0;
         return new AndroidFullNextProto.CompactVideoRenderer()
+                .setRawOverlay(WatchProgress.overlay(video.id, video.watched))
                 .setRawMenu(videoMenu(video.id, video.title))
                 .setVideoId(video.id)
                 .setThumblist(nextThumbnails(hqThumbnail(video.id), 480, 360))
                 .setTitleData(nextRuns(video.title))
-                .setViewCountText(nextRuns(videoViewCount(video, false)))
+                .setViewCountText(nextRuns(recommended
+                        ? tr("Recommended for you") : videoViewCount(video, false)))
                 .setLengthText(length)
-                .setShortViewCounts(nextRuns(videoViewCount(video, true)))
+                .setShortViewCounts(nextRuns(recommended
+                        ? tr("Recommended for you") : videoViewCount(video, true)))
                 .setShortAuthorData(author)
                 .setLongAuthorData(author)
                 .setNavData(new AndroidFullNextProto.NavigationData().setNavProperties(
@@ -4489,6 +4498,16 @@ final class YoutubeiResponses {
                     ? "This video is not available on this device" : info.error);
         }
         root.addPlayability(playability);
+
+        // The app reports how far it has played to these, which draws the red bar on thumbnails.
+        if (clientMajorVersion == 14 && info.error.isEmpty() && !info.isLiveContent
+                && info.lengthSeconds > 0 && info.videoId.matches("[A-Za-z0-9_-]{1,64}")) {
+            AndroidPlayerProto.Root.StatUrls.StatUrl stats = new AndroidPlayerProto.Root.StatUrls
+                    .StatUrl().setUrl("http://127.0.0.1:8080/proxy/stats?docid=" + info.videoId
+                            + "&len=" + info.lengthSeconds);
+            root.addStats(new AndroidPlayerProto.Root.StatUrls()
+                    .addPlayback(stats).addWatchtime(stats));
+        }
 
         if ((clientMajorVersion == 14 || clientMajorVersion == 15)
                 && info.error.isEmpty() && !info.formats.isEmpty() && info.infoCards != null) {

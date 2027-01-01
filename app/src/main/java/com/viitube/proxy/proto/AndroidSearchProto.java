@@ -493,6 +493,10 @@ public final class AndroidSearchProto {
         private byte[] mRawMenu;
         public CompactVideoRenderer setRawMenu(byte[] value) { mRawMenu = value; return this; }
 
+        // Hand-added: thumbnailOverlays 32, here only the resume-playback bar.
+        private byte[] mRawOverlay;
+        public CompactVideoRenderer setRawOverlay(byte[] value) { mRawOverlay = value; return this; }
+
         @Override
         public void writeTo(ProtoWriter writer) {
             if (mVideoId.length() > 0) writer.writeString(1, mVideoId);
@@ -507,6 +511,7 @@ public final class AndroidSearchProto {
             if (mAuthorAvatar != null) writer.writeMessage(14, mAuthorAvatar);
             if (mShortViewCounts != null) writer.writeMessage(23, mShortViewCounts);
             if (mRawMenu != null) writer.writeBytes(25, mRawMenu);
+            if (mRawOverlay != null) writer.writeBytes(32, mRawOverlay);
         }
 
         @Override
