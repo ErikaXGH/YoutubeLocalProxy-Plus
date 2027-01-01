@@ -251,6 +251,8 @@ class Comments2019Check {
         post.authorId = "UCabcdefghijklmnopqrstuv";
         YouTubeAuth.signed = true;
         byte[] postBytes = communityPost(post).toByteArray();
+        check(string(field(field(field(field(field(field(reader(postBytes), 1), 62285947),
+                34), 65153809), 5), 1), 1).equals("See more"), "native post expander text");
         ProtoReader postRenderer = field(field(reader(postBytes), 1), 62285947);
         check(integer(field(postRenderer, 59), 1) == 1, "native community post display style");
         postRenderer = field(field(reader(postBytes), 1), 62285947);
@@ -500,6 +502,8 @@ class Comments2019Check {
         check(string(field(field(fallbackContext, 1), 1), 1).equals("Comments on this video"),
                 "video context remains visible when title is unavailable");
         byte[] raw = commentRenderer(c, 0).toByteArray();
+        check(string(field(field(field(field(reader(raw), 34), 65153809), 5), 1), 1)
+                .equals("See more"), "native comment expander text");
         check(!has(reader(raw), 31), "regular comment keeps its background");
         ProtoReader layout = field(reader(raw), 59);
         check(layout.readTag() == 8 && layout.readInt32() == 5, "infoline above");

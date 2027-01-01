@@ -48,7 +48,16 @@ class FullBleedCardsCheck {
             int watched;
         }
     }
-    static class WatchProgress { static byte[] overlay(String id, int reported, boolean account) { return null; } }
+    static class WatchProgress {
+        static byte[] overlay(String id, int reported, boolean account) {
+            if (reported == 0) return null;
+            ProtoWriter resume = new ProtoWriter();
+            resume.writeInt32(1, 37);
+            ProtoWriter overlay = new ProtoWriter();
+            overlay.writeBytes(110282477, resume.toByteArray());
+            return overlay.toByteArray();
+        }
+    }
     static long parseCount(String s) { return Long.parseLong(s); }
     static String shortCount(long n, String unit) { return n + " " + unit; }
     static String fullCount(long n, String singular, String plural) { return n + " " + plural; }
@@ -148,6 +157,7 @@ class FullBleedCardsCheck {
     static VideoListProto.ItemSectionRenderer.IcsContents item(String duration) throws Exception {
         InnertubeEndpoint.Video video = new InnertubeEndpoint.Video();
         video.duration = duration;
+        video.watched = 37;
         VideoListProto.ItemSectionRenderer.IcsContents item = new VideoListProto.ItemSectionRenderer.IcsContents();
         addFeedCard(item, browseFeedVideo(video, "", 0));
         return VideoListProto.ItemSectionRenderer.IcsContents.parseFrom(item.toByteArray());
@@ -168,6 +178,9 @@ class FullBleedCardsCheck {
         check(string(preview, 7).equals("video"), "preview id");
         check(string(field(field(preview, 8), 48687757), 1).equals("video"), "playback target");
         check(field(field(preview, 12), 115279480) != null, "time badge");
+        ProtoReader progress = field(field(preview, 12), 110282477);
+        check(progress != null && progress.readTag() == 8 && progress.readInt32() == 37,
+                "inline previews preserve native resume progress");
         ProtoReader mode = field(preview, 13);
         check(mode.readTag() == 8 && mode.readInt32() == 3, "muted player with native indicator");
     }

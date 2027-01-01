@@ -3,7 +3,8 @@
 
 Points search suggestions and history at the proxy (the app hardcodes
 suggestqueries.google.com) and makes the info card panel close when a card is
-tapped or X is pressed. Requires apktool, zipalign and apksigner.
+tapped or X is pressed. Keeps 16:9 tablet playback from shrinking on scroll.
+Requires apktool, zipalign and apksigner.
 
     python3 tools/patch_youtube_suggestions.py in.apk out.apk \\
         --key testkey.pk8 --cert testkey.x509.pem
@@ -19,9 +20,36 @@ import zipfile
 
 OLD = "https://suggestqueries.google.com/complete/search?"
 NEW = "http://localhost:8080/complete/search?"
+FLEXY = "com/google/android/apps/youtube/app/watch/nextgenwatch/flexy/FlexyBehavior"
 
 # (smali file, code to find, replacement)
 DRAWER = [
+    (FLEXY + ".smali",
+     ".field private f:Z",
+     ".field private f:Z\n\n.field private proxyResources:Landroid/content/res/Resources;"),
+    (FLEXY + ".smali",
+     "    invoke-direct {p0}, Lape;-><init>()V\n",
+     "    invoke-direct {p0}, Lape;-><init>()V\n\n"
+     "    invoke-virtual {p1}, Landroid/content/Context;->getResources()Landroid/content/res/Resources;\n\n"
+     "    move-result-object v0\n\n"
+     "    iput-object v0, p0, L" + FLEXY + ";->proxyResources:Landroid/content/res/Resources;\n"),
+    (FLEXY + ".smali",
+     ".method public final a(Landroidx/coordinatorlayout/widget/CoordinatorLayout;I[I)V\n    .locals 5\n",
+     ".method public final a(Landroidx/coordinatorlayout/widget/CoordinatorLayout;I[I)V\n    .locals 5\n\n"
+     "    invoke-direct {p0}, L" + FLEXY + ";->proxyKeepSize()Z\n\n"
+     "    move-result v0\n\n"
+     "    if-eqz v0, :proxy_scroll\n\n"
+     "    return-void\n\n"
+     "    :proxy_scroll\n"),
+    (FLEXY + ".smali",
+     ".method public final a(F)Z\n    .locals 3\n",
+     ".method public final a(F)Z\n    .locals 3\n\n"
+     "    invoke-direct {p0}, L" + FLEXY + ";->proxyKeepSize()Z\n\n"
+     "    move-result v0\n\n"
+     "    if-eqz v0, :proxy_fling\n\n"
+     "    const/4 v0, 0x0\n\n"
+     "    return v0\n\n"
+     "    :proxy_fling\n"),
     # Tapping a card navigates away but leaves the panel open.
     ("aakg.smali",
      "    if-eqz v0, :cond_1\n\n",
@@ -86,6 +114,41 @@ METHODS = [
 """),
 ]
 
+ADDITIONS = [
+    ("lyn.smali", "public final proxyVideoAspect()F", """
+    .locals 1
+    iget v0, p0, Llyn;->w:F
+    return v0
+"""),
+    (FLEXY + ".smali", "private final proxyKeepSize()Z", """
+    .locals 3
+    iget-object v0, p0, L""" + FLEXY + """;->proxyResources:Landroid/content/res/Resources;
+    invoke-virtual {v0}, Landroid/content/res/Resources;->getConfiguration()Landroid/content/res/Configuration;
+    move-result-object v0
+    iget v0, v0, Landroid/content/res/Configuration;->smallestScreenWidthDp:I
+    const/16 v1, 0x258
+    if-lt v0, v1, :proxy_resize
+    iget-object v0, p0, L""" + FLEXY + """;->d:Llyh;
+    instance-of v1, v0, Llyn;
+    if-eqz v1, :proxy_resize
+    check-cast v0, Llyn;
+    invoke-virtual {v0}, Llyn;->proxyVideoAspect()F
+    move-result v0
+    const v1, 0x3fe38e39
+    sub-float/2addr v0, v1
+    invoke-static {v0}, Ljava/lang/Math;->abs(F)F
+    move-result v0
+    const v1, 0x3ca3d70a
+    cmpg-float v0, v0, v1
+    if-gez v0, :proxy_resize
+    const/4 v0, 0x1
+    return v0
+    :proxy_resize
+    const/4 v0, 0x0
+    return v0
+"""),
+]
+
 
 def run(*command):
     subprocess.run([str(part) for part in command], check=True)
@@ -116,7 +179,7 @@ def patch_smali(decoded):
         if text.count(old) != 1:
             raise SystemExit("%s differs from YouTube 14.38.53" % name)
         files[0].write_text(text.replace(old, new), encoding="utf-8")
-        changed.append("info card panel (%s)" % name)
+        changed.append("%s (%s)" % ("tablet player" if name.startswith(FLEXY) else "info card panel", name))
     for name, signature, body in METHODS:
         files = list(decoded.glob("smali*/" + name))
         if len(files) != 1:
@@ -130,6 +193,17 @@ def patch_smali(decoded):
         if updated != text:
             files[0].write_text(updated, encoding="utf-8")
             changed.append("info card panel (%s)" % name)
+    for name, signature, body in ADDITIONS:
+        files = list(decoded.glob("smali*/" + name))
+        if len(files) != 1:
+            raise SystemExit("%s not found; is this YouTube 14.38.53?" % name)
+        text = files[0].read_text(encoding="utf-8")
+        method = ".method " + signature + "\n" + body + ".end method\n"
+        if method not in text:
+            if ".method " + signature + "\n" in text:
+                raise SystemExit("%s has a different native sizing patch" % name)
+            files[0].write_text(text + "\n" + method, encoding="utf-8")
+            changed.append("tablet player (%s)" % name)
     if not changed:
         raise SystemExit("This APK is already patched.")
     return changed

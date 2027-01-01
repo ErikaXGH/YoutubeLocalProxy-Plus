@@ -112,6 +112,16 @@ class LiveMetadataCheck {
         check(watchedPercent(new JSONObject().put("thumbnailOverlayProgressBarViewModel",
             new JSONObject().put("startPercent", 0).put("endPercent", 62.5))) == 63,
             "modern account progress uses endPercent");
+        JSONObject wrapped = new JSONObject().put("lockupViewModel", new JSONObject()
+            .put("contentId", "aaaaaaaaaaa")).put("thumbnailOverlays", new JSONArray().put(
+                new JSONObject().put("thumbnailOverlayResumePlaybackRenderer",
+                    new JSONObject().put("percentDurationWatched", 42))));
+        check(parseVideo(wrapped).watched == 42, "wrapper retains account progress");
+        check(collectVideos(new JSONObject().put("videoWithContextRenderer", new JSONObject()
+            .put("videoId", "aaaaaaaaaaa").put("thumbnailOverlays", new JSONArray().put(
+                new JSONObject().put("thumbnailOverlayResumePlaybackRenderer",
+                    new JSONObject().put("percentDurationWatched", 42))))), 1)
+                .get(0).watched == 42, "account history context cards retain progress");
         check(!isLiveVideo(new JSONObject()), "unknown duration is not live");
         check(!isLiveVideo(new JSONObject().put("isUpcoming", true).put("isLive", true)),
             "upcoming is not active");

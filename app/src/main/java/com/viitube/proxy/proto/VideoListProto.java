@@ -2435,6 +2435,7 @@ public final class VideoListProto {
         // Hand-added: one more entry of overlay 15, the resume-playback bar, written as it is.
         private byte[] mRawOverlay;
         public VideoWithContextRenderer setRawOverlay(byte[] value) { mRawOverlay = value; return this; }
+        public byte[] getRawOverlay() { return mRawOverlay; }
         private final java.util.List<VideoListProto.VideoWithContextRenderer.Overlays> mOverlay = new java.util.ArrayList<VideoListProto.VideoWithContextRenderer.Overlays>();
         public VideoWithContextRenderer setTitle(VideoListProto.TextRuns value) { mTitle = value; return this; }
         public VideoListProto.TextRuns getTitle() { return mTitle; }

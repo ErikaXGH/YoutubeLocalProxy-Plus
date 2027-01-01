@@ -3118,7 +3118,7 @@ public class YoutubeiEndpoint implements Endpoint {
     private static final String ANSWER_CACHE = "youtubei_v2";
 
     private static byte[] cached(Context context, String key, long maxAgeMs) {
-        key += "_video_actions1_" + VideoActions.signature();
+        key += "_native_progress1_expand1_video_actions1_" + VideoActions.signature();
         if (forceFreshBrowse()) return null;
         synchronized (MEMORY) {
             Object[] entry = MEMORY.get(key);
@@ -3148,7 +3148,7 @@ public class YoutubeiEndpoint implements Endpoint {
      * thread, because encoding and writing it would otherwise delay the answer itself.
      */
     private static void store(final Context context, final String key, final byte[] answer) {
-        final String scopedKey = key + "_video_actions1_" + VideoActions.signature();
+        final String scopedKey = key + "_native_progress1_expand1_video_actions1_" + VideoActions.signature();
         synchronized (MEMORY) {
             MEMORY.put(scopedKey, new Object[]{answer, System.currentTimeMillis()});
         }

@@ -221,6 +221,7 @@ final class YoutubeiResponses {
         if ("About".equals(english)) return "Informacje";
         if ("Music in this video".equals(english)) return "Muzyka w tym filmie";
         if ("Learn more".equals(english)) return "Wi\u0119cej informacji";
+        if ("See more".equals(english)) return "Poka\u017c wi\u0119cej";
         if ("Song".equals(english)) return "Utw\u00f3r";
         if ("Artist".equals(english)) return "Wykonawca";
         if ("Writers".equals(english)) return "Autorzy";
@@ -733,6 +734,7 @@ final class YoutubeiResponses {
         for (VideoListProto.VideoWithContextRenderer.Overlays overlay : card.getOverlayList()) {
             preview.writeMessage(12, overlay);
         }
+        if (card.getRawOverlay() != null) preview.writeBytes(12, card.getRawOverlay());
         // Mode 3 selects INLINE_MUTED, whose controls own the animated bars and countdown.
         com.viitube.proxy.proto.ProtoWriter mode = new com.viitube.proxy.proto.ProtoWriter();
         mode.writeInt32(1, 3);
@@ -2235,6 +2237,7 @@ final class YoutubeiResponses {
                 .setAuthorThumbnail(browseThumbnails(avatarOrDefault(post.avatar), 88, 88))
                 .setContent(post.runs.isEmpty() ? browseRuns(post.text) : postRuns(post.runs));
         if (supportsNativeCommunityPosts()) {
+            renderer.addRawField(34, rawField(65153809, rawField(5, formattedBytes(tr("See more")))));
             // commentRenderer.displayStyles = 59; style 1 selects the native backstage_post layout.
             renderer.addRawField(59, iconBytes(1));
             if (postNavigation != null) renderer.addRawField(32, postNavigation);
@@ -3654,6 +3657,7 @@ final class YoutubeiResponses {
         if (!age.isEmpty()) renderer.setSecondary(nextRuns(age));
         byte[] creatorHeart = null;
         if (isClient143853()) {
+            renderer.addRawField(34, rawField(65153809, rawField(5, formattedBytes(tr("See more")))));
             // Style 2 uses the client's default comment background instead of the grey one.
             if (parent) renderer.setBackgroundStyle(2);
             if (!showReply) renderer.setAvatarSize(2);

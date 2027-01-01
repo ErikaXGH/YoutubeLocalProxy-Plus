@@ -2199,7 +2199,12 @@ public class InnertubeEndpoint implements Endpoint {
             }
         }
         try {
-            JSONObject response = post("browse", context(config).put("browseId", browseId), config);
+            JSONObject payload = context(config).put("browseId", browseId);
+            if ("FEhistory".equals(browseId)) {
+                payload.getJSONObject("context").getJSONObject("client")
+                        .put("clientVersion", "2.20261222.00.00");
+            }
+            JSONObject response = post("browse", payload, config);
             List<Video> videos = collectVideos(response, Math.max(limit, 50));
             synchronized (ACCOUNT_FEEDS) {
                 ACCOUNT_FEEDS.put(browseId, new Object[]{videos, System.currentTimeMillis(), Math.max(limit, 50)});
@@ -3198,7 +3203,7 @@ public class InnertubeEndpoint implements Endpoint {
         if (result.size() >= limit) return;
         if (node instanceof JSONObject) {
             JSONObject object = (JSONObject) node;
-            String[] keys = {"videoRenderer", "compactVideoRenderer", "gridVideoRenderer",
+            String[] keys = {"videoRenderer", "videoWithContextRenderer", "compactVideoRenderer", "gridVideoRenderer",
                     "playlistVideoRenderer", "lockupViewModel"};
             for (String key : keys) {
                 JSONObject renderer = object.optJSONObject(key);
@@ -3246,7 +3251,11 @@ public class InnertubeEndpoint implements Endpoint {
         if (lockup == null && "LOCKUP_CONTENT_TYPE_VIDEO".equals(renderer.optString("contentType", ""))) {
             lockup = renderer;
         }
-        if (lockup != null) return parseLockupVideo(lockup);
+        if (lockup != null) {
+            Video parsed = parseLockupVideo(lockup);
+            parsed.watched = Math.max(parsed.watched, watchedPercent(renderer));
+            return parsed;
+        }
 
         video.id = renderer.optString("videoId", renderer.optString("contentId", ""));
         video.title = text(renderer.optJSONObject("title"));

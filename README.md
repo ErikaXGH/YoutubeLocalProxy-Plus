@@ -270,6 +270,10 @@ resets the info card panel when leaving or changing videos, cancels stale openin
 animations, and makes its X close it even without an attached controller. Rebuild
 an APK patched with an earlier version of the tool.
 
+The updated patch keeps 16:9 videos from shrinking as the watch page scrolls on
+tablets (smallest screen width at least 600dp). Phone resizing, other aspect ratios,
+and explicit miniplayer gestures retain the native behavior.
+
 Thumbnails, including Library's Recent shelf, show the native red watch-progress
 bar. When signed in, it uses only the progress YouTube reports for the account;
 missing account progress is not replaced with local history. Signed-out progress
@@ -277,6 +281,10 @@ is tracked on the phone. Watch pings are not forwarded to YouTube, so local play
 does not update the account's progress. Some videos below the
 player read **Recommended for you** instead of their view count. Playlist info cards
 show their number of videos. None of this has been verified on a device.
+
+Long comments and community posts include the native **See more** text button.
+The app shows it when the text exceeds its collapsed line limit and expands the
+full text on tap.
 
 On 14.38.53, the creator's channel watermark appears in the bottom right of the
 fullscreen player and creator end screens offer their video, playlist and channel
