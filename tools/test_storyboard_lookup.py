@@ -17,6 +17,7 @@ def extract(source, signature):
 
 
 java = """
+import java.net.URLEncoder;
 import java.util.*;
 class StoryboardLookupCheck {
     static final String TAG = "test";
@@ -46,13 +47,16 @@ class StoryboardLookupCheck {
         static JSONObject context(Config config) {
             return new JSONObject().put("context", new JSONObject().put("client", new JSONObject()));
         }
-        static JSONObject requestFast(String name, JSONObject payload, Config config) throws Exception {
-            check(name.equals("player"), "player endpoint");
+        static final String DEFAULT_WEB_USER_AGENT = "test";
+        static JSONObject requestMetadataPlayer(JSONObject payload, Config config) throws Exception {
             calls++;
             request = payload;
             if (fail) throw new Exception("offline");
             return answer;
         }
+    }
+    static class HttpClient {
+        static String getUrl(String url, String userAgent) { return ""; }
     }
     static class YoutubeiResponses {
         static class PlayerInfo {
@@ -68,10 +72,13 @@ class StoryboardLookupCheck {
         static JSONObject cachedPlayer(String key, PlayerLoader loader) throws Exception {
             return loader.load();
         }
+        static JSONObject page;
+        static JSONObject watchPagePlayer(String html) { return page; }
 """ + "\n".join(extract(lookup, signature) for signature in (
     "    static String storyboardSpec(JSONObject player) {",
     "    static String fetchStoryboardSpec(String videoId, Config config) throws Exception {",
     "    static JSONObject fetchInfoCardPlayer(String videoId, Config config) throws Exception {",
+    "    private static boolean playable(JSONObject player) {",
 )) + """
     }
     static class InfoCards {
@@ -84,11 +91,19 @@ class StoryboardLookupCheck {
     static void check(boolean value, String message) {
         if (!value) throw new AssertionError(message);
     }
+    static JSONObject playableStatus() {
+        return new JSONObject().put("status", "OK");
+    }
     static JSONObject response(String spec) {
-        return new JSONObject().put("storyboards", new JSONObject().put("playerStoryboardSpecRenderer",
+        return new JSONObject().put("playabilityStatus", playableStatus()).put("storyboards", new JSONObject().put("playerStoryboardSpecRenderer",
                 new JSONObject().put("spec", spec)));
     }
-    public static void main(String[] args) {
+    public static void main(String[] args) throws Exception {
+        InnertubeEndpoint.answer = new JSONObject();
+        PlayerLookup.page = new JSONObject().put("playabilityStatus", playableStatus());
+        check(PlayerLookup.fetchInfoCardPlayer("video", new Config()) == PlayerLookup.page,
+                "watch page when the lookup is refused");
+        InnertubeEndpoint.calls = 0;
         String spec = "https://i.ytimg.com/sb/example/$N.jpg|48#27#100#10#10#0#default#sig";
         Config config = new Config();
         JSONObject empty = new JSONObject();
@@ -118,7 +133,8 @@ class StoryboardLookupCheck {
         InnertubeEndpoint.fail = false;
         JSONObject primary = new JSONObject().put("cards", new JSONObject());
         JSONObject fallbackCard = new JSONObject();
-        InnertubeEndpoint.answer = new JSONObject().put("videoCard", fallbackCard);
+        InnertubeEndpoint.answer = new JSONObject().put("videoCard", fallbackCard)
+                .put("playabilityStatus", playableStatus());
         int calls = InnertubeEndpoint.calls;
         info = new YoutubeiResponses.PlayerInfo();
         populateInfoCards(info, primary, "video", config, 14, true, false);

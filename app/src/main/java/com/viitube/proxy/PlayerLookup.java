@@ -3,6 +3,7 @@ package com.viitube.proxy;
 import android.content.Context;
 import org.json.JSONArray;
 import org.json.JSONObject;
+import org.json.JSONTokener;
 
 import java.io.File;
 import java.util.HashMap;
@@ -254,9 +255,34 @@ public class PlayerLookup {
                 payload.getJSONObject("context").getJSONObject("client")
                         .put("clientScreen", "WATCH")
                         .put("originalUrl", "https://www.youtube.com/watch?v=" + videoId);
-                return InnertubeEndpoint.requestFast("player", payload, config);
+                JSONObject player = InnertubeEndpoint.requestMetadataPlayer(payload, config);
+                if (playable(player)) return player;
+                android.util.Log.w("PlayerLookup", "Card lookup refused for " + videoId
+                        + ", reading the watch page");
+                try {
+                    JSONObject page = watchPagePlayer(HttpClient.getUrl(
+                            "https://www.youtube.com/watch?v=" + URLEncoder.encode(videoId, "UTF-8"),
+                            InnertubeEndpoint.DEFAULT_WEB_USER_AGENT));
+                    if (page != null && playable(page)) return page;
+                } catch (Exception e) {
+                    android.util.Log.w("PlayerLookup", "No watch page for " + videoId + ": " + e);
+                }
+                return player;
             }
         });
+    }
+
+    private static boolean playable(JSONObject player) {
+        JSONObject status = player.optJSONObject("playabilityStatus");
+        return status != null && "OK".equals(status.optString("status", ""));
+    }
+
+    /** The player answer a watch page carries inside its HTML, or null. */
+    static JSONObject watchPagePlayer(String html) throws Exception {
+        String marker = "ytInitialPlayerResponse = {";
+        int start = html.indexOf(marker);
+        if (start < 0) return null;
+        return (JSONObject) new JSONTokener(html.substring(start + marker.length() - 1)).nextValue();
     }
 
     private static final long METADATA_MAX_AGE_MS = 24L * 60 * 60 * 1000;

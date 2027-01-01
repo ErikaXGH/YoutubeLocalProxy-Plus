@@ -2712,6 +2712,16 @@ public class InnertubeEndpoint implements Endpoint {
         return post(endpoint, payload, config, null, 1200, 2500);
     }
 
+    /**
+     * A player answer read only for what is drawn around the video (cards, watermark...). Unlike
+     * the one for streams it is signed when possible, which gets past "confirm you're not a bot".
+     */
+    static JSONObject requestMetadataPlayer(JSONObject payload, Config config) throws Exception {
+        java.util.Map<String, String> headers = new java.util.HashMap<String, String>();
+        YouTubeAuth.sign(headers, "https://www.youtube.com");
+        return post("player", payload, config, null, 1200, 2500, headers);
+    }
+
     static String browseContinuation(String browseId, String params) throws IOException {
         ByteArrayOutputStream browseNavigation = new ByteArrayOutputStream();
         writeProtoString(browseNavigation, 2, browseId);
