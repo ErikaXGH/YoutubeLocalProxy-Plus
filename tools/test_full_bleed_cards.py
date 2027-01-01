@@ -24,7 +24,12 @@ import com.viitube.proxy.proto.*;
 class FullBleedCardsCheck {
     static final ThreadLocal<Integer> CLIENT_VERSION = new ThreadLocal<Integer>();
     static final ThreadLocal<String> CLIENT_VERSION_FULL = new ThreadLocal<String>();
-    static final int ICON_SHARE = 100, ICON_ADDTO = 46, ADD_TO_PLAYLIST_ENDPOINT = 69487224;
+    static final int ICON_SHARE = 100, ICON_ADDTO = 46, ICON_WATCH_LATER = 3, ADD_TO_PLAYLIST_ENDPOINT = 69487224;
+    static class VideoActions {
+        static byte[] feedbackEndpoint(String id, boolean channel) { return new byte[0]; }
+        static byte[] reportEndpoint(String id) { return new byte[0]; }
+        static byte[] watchLaterEndpoint(String id) { return new byte[0]; }
+    }
     static class YouTubeAuth {
         static boolean signed;
         static boolean signedIn() { return signed; }
@@ -128,14 +133,15 @@ class FullBleedCardsCheck {
         byte[] raw = card.getRawMenu();
         check(raw != null, "card menu");
         ProtoReader menu = field(new ProtoReader(raw, 0, raw.length), 66439850);
-        ProtoReader item = field(field(menu, 1), 66441108);
-        ProtoReader text = field(field(item, 1), 1);
-        check(text.readTag() == 10 && text.readString().equals(signed ? "Save to playlist" : "Share"),
-                "first menu action");
-        field(item, 2);
-        ProtoReader endpoint = field(item, 3);
-        check(field(endpoint, signed ? 69487224 : 85383280) != null, "action endpoint");
-        if (signed) check(field(menu, 1) != null, "share follows save");
+        String[] labels = signed ? new String[]{"Not interested", "Don't recommend channel",
+            "Save to Watch later", "Save to playlist", "Share", "Report"}
+            : new String[]{"Not interested", "Don't recommend channel", "Share"};
+        for (String label : labels) {
+            ProtoReader item = field(field(menu, 1), 66441108);
+            ProtoReader text = field(field(item, 1), 1);
+            check(text.readTag() == 10 && text.readString().equals(label), "native menu action " + label);
+        }
+        check(field(menu, 1) == null, "no duplicate menu actions");
     }
     static VideoListProto.ItemSectionRenderer.IcsContents item(String duration) throws Exception {
         InnertubeEndpoint.Video video = new InnertubeEndpoint.Video();

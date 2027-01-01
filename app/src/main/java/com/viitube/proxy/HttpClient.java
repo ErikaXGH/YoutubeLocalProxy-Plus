@@ -105,12 +105,22 @@ public class HttpClient {
 
     public static String getUrl(String urlStr, String userAgent,
                                 int connectTimeout, int readTimeout) throws IOException {
+        return getUrl(urlStr, userAgent, null, connectTimeout, readTimeout);
+    }
+
+    public static String getUrl(String urlStr, String userAgent, Map<String, String> headers,
+                                int connectTimeout, int readTimeout) throws IOException {
         CrashReporter.logHttpRequest("GET", urlStr, null);
         HttpURLConnection conn = null;
         try {
             conn = (HttpURLConnection) new URL(urlStr).openConnection();
             conn.setRequestProperty("User-Agent", userAgent);
             conn.setRequestProperty("Accept-Encoding", "gzip");
+            if (headers != null) {
+                for (Map.Entry<String, String> header : headers.entrySet()) {
+                    conn.setRequestProperty(header.getKey(), header.getValue());
+                }
+            }
             conn.setConnectTimeout(connectTimeout);
             conn.setReadTimeout(readTimeout);
             int status = conn.getResponseCode();
@@ -137,6 +147,12 @@ public class HttpClient {
     /** POSTs bytes and reads the answer as bytes; the media protocol speaks protobuf. */
     public static byte[] postBytes(String urlStr, byte[] body, String userAgent, String contentType,
                                    int connectTimeout, int readTimeout) throws IOException {
+        return postBytes(urlStr, body, userAgent, contentType, null, connectTimeout, readTimeout);
+    }
+
+    public static byte[] postBytes(String urlStr, byte[] body, String userAgent, String contentType,
+                                   Map<String, String> headers, int connectTimeout, int readTimeout)
+            throws IOException {
         HttpURLConnection conn = null;
         try {
             conn = (HttpURLConnection) new URL(urlStr).openConnection();
@@ -145,6 +161,11 @@ public class HttpClient {
             conn.setRequestProperty("User-Agent", userAgent);
             conn.setRequestProperty("Content-Type", contentType);
             conn.setRequestProperty("Accept-Encoding", "gzip");
+            if (headers != null) {
+                for (Map.Entry<String, String> header : headers.entrySet()) {
+                    conn.setRequestProperty(header.getKey(), header.getValue());
+                }
+            }
             conn.setFixedLengthStreamingMode(body.length);
             conn.setConnectTimeout(connectTimeout);
             conn.setReadTimeout(readTimeout);

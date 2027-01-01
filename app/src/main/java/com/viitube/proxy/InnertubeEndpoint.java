@@ -29,7 +29,7 @@ public class InnertubeEndpoint implements Endpoint {
     private static final String YOUTUBEI = "https://www.youtube.com/youtubei/v1/";
     private static final String YT2009_CLIENT_VERSION = "2.20230206.06.00";
     private static final String YT2009_VISITOR_DATA = "CgtaUVZYcmNmQXlIUSjtuZ-fBg%3D%3D";
-    private static final String DEFAULT_WEB_USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64; "
+    static final String DEFAULT_WEB_USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64; "
             + "rv:102.0) Gecko/20100101 Firefox/102.0";
     private static final int MAX_RESULTS = 20;
     private final String mode;
@@ -94,6 +94,12 @@ public class InnertubeEndpoint implements Endpoint {
         }
         if ("suggestions".equals(mode)) {
             String query = session.getParms().get("q");
+            if ("t".equals(session.getParms().get("hjson"))
+                    || "youtube".equals(session.getParms().get("client"))) {
+                return NanoHTTPD.newFixedLengthResponse(NanoHTTPD.Response.Status.OK,
+                        "application/json; charset=UTF-8",
+                        SearchSuggestions.answer(query == null ? "" : query.trim(), config, context));
+            }
             if (query == null || query.trim().isEmpty()) {
                 return text(NanoHTTPD.Response.Status.BAD_REQUEST, "Missing 'q' parameter");
             }
@@ -1083,6 +1089,9 @@ public class InnertubeEndpoint implements Endpoint {
         synchronized (COMMENT_CREATORS) {
             COMMENT_CREATORS.put(videoId, new String[]{page.ownerAvatar, creatorName});
         }
+        List<Video> recommendations = VideoActions.recommendations(page.related);
+        page.related.clear();
+        page.related.addAll(recommendations);
         return page;
     }
 

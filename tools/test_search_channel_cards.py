@@ -56,6 +56,9 @@ class SearchChannelCardCheck {
     static String tr(String s) { return s; }
     static long parseCount(String value) { return Long.parseLong(value); }
     static String shortCount(long count, String unit) { return count + " " + unit; }
+    static String videoViewCount(InnertubeEndpoint.Video video, boolean shortened) {
+        return shortCount(parseCount(video.views), "views");
+    }
     static String relativeTime(String published, long now) { return published; }
     static String lengthText(String duration) { return duration; }
     static String hqThumbnail(String id) { return "https://i.ytimg.com/vi/" + id + "/hqdefault.jpg"; }

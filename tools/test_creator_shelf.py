@@ -69,6 +69,11 @@ class CreatorShelfCheck {
         }
     }
     static final Map<String, String> NO_AVATARS = Collections.emptyMap();
+    static class VideoActions {
+        static List<InnertubeEndpoint.Video> recommendations(List<InnertubeEndpoint.Video> videos) {
+            return videos;
+        }
+    }
     static byte[] videoMenu(String id, String title) { return null; }
     static VideoListProto.Root.ResponseBody.SingleColumnBrowseResultsRenderer.Tabs.TabRenderer
             .ContentEntry.ContentData.ContentActualData videoSections(

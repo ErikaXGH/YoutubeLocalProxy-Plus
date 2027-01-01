@@ -167,6 +167,10 @@ final class YoutubeiResponses {
         if ("Playlists".equals(english)) return "Playlisty";
         if ("New playlist".equals(english)) return "Nowa playlista";
         if ("Watch later".equals(english)) return "Do obejrzenia";
+        if ("Not interested".equals(english)) return "Nie interesuje mnie";
+        if ("Don't recommend channel".equals(english)) return "Nie polecaj kana\u0142u";
+        if ("Save to Watch later".equals(english)) return "Zapisz do obejrzenia";
+        if ("Report".equals(english)) return "Zg\u0142o\u015b";
         if ("Liked videos".equals(english)) return "Filmy, które mi się podobają";
         if ("Search".equals(english)) return "Szukaj";
         if ("My channel".equals(english)) return "Mój kanał";
@@ -1737,6 +1741,10 @@ final class YoutubeiResponses {
                             long now, boolean feedCards, java.util.Map<String, String> avatars,
                             com.viitube.proxy.proto.ChannelBarProto bar,
                             com.viitube.proxy.proto.ProtoMessage sectionHeader, CreatorShelf creator) {
+        if (isClient143853() && ("Trending".equals(identifier) || "FEtrending".equals(identifier)
+                || "FEwhat_to_watch".equals(identifier) || "Home".equals(identifier))) {
+            videos = VideoActions.recommendations(videos);
+        }
         boolean showCreator = isClient143853() && "Trending".equals(identifier)
                 && creator != null && !creator.videos.isEmpty() && videos.size() >= 3;
         VideoListProto.Root.ResponseBody.SingleColumnBrowseResultsRenderer.Tabs tab =
@@ -1749,7 +1757,12 @@ final class YoutubeiResponses {
             data.getC(0).getSection(0).setHeader(sectionHeader);
         }
         if (showCreator) {
-            data.addC(creatorShelfPart(creator, now));
+            CreatorShelf visible = new CreatorShelf();
+            visible.channelId = creator.channelId;
+            visible.channelName = creator.channelName;
+            visible.avatar = creator.avatar;
+            visible.videos = VideoActions.recommendations(creator.videos);
+            if (!visible.videos.isEmpty()) data.addC(creatorShelfPart(visible, now));
             if (videos.size() > 3) {
                 data.addC(videoSections(videos.subList(3, videos.size()), now, feedCards, avatars));
             }
@@ -2454,11 +2467,28 @@ final class YoutubeiResponses {
 
     /**
      * A video's menu (menuRenderer aeal 66439850 -> aeaj {items = 1, each aeah 66441108 ->
-     * aeai {text = 1, icon = 2, endpoint = 3}}): Save to playlist (the app's own dialog, which
-     * lists the account's playlists) when signed in, and Share.
+     * aeai {text = 1, icon = 2, endpoint = 3}}). The 2019 client also gets native recommendation,
+     * Watch later and report commands; older clients keep their existing menu.
      */
     static byte[] videoMenu(String videoId, String title) {
         com.viitube.proxy.proto.ProtoWriter menu = new com.viitube.proxy.proto.ProtoWriter();    // aeaj
+        if (isClient143853()) {
+            com.viitube.proxy.proto.ProtoWriter dismiss = new com.viitube.proxy.proto.ProtoWriter();
+            dismiss.writeBytes(1, formattedBytes(tr("Not interested")));
+            dismiss.writeBytes(3, VideoActions.feedbackEndpoint(videoId, false));
+            menu.writeBytes(1, rawField(66441108, dismiss.toByteArray()));
+            com.viitube.proxy.proto.ProtoWriter channel = new com.viitube.proxy.proto.ProtoWriter();
+            channel.writeBytes(1, formattedBytes(tr("Don't recommend channel")));
+            channel.writeBytes(3, VideoActions.feedbackEndpoint(videoId, true));
+            menu.writeBytes(1, rawField(66441108, channel.toByteArray()));
+            if (YouTubeAuth.signedIn()) {
+                com.viitube.proxy.proto.ProtoWriter later = new com.viitube.proxy.proto.ProtoWriter();
+                later.writeBytes(1, formattedBytes(tr("Save to Watch later")));
+                later.writeBytes(2, iconBytes(ICON_WATCH_LATER));
+                later.writeBytes(3, VideoActions.watchLaterEndpoint(videoId));
+                menu.writeBytes(1, rawField(66441108, later.toByteArray()));
+            }
+        }
         if (YouTubeAuth.signedIn()) {
             com.viitube.proxy.proto.ProtoWriter save = new com.viitube.proxy.proto.ProtoWriter(); // aeai
             save.writeBytes(1, formattedBytes(tr("Save to playlist")));
@@ -2472,6 +2502,12 @@ final class YoutubeiResponses {
             share.writeBytes(2, iconBytes(ICON_SHARE));
             share.writeBytes(3, shareEndpoint(videoId, title).toByteArray());
             menu.writeBytes(1, rawField(66441108, share.toByteArray()));
+        }
+        if (isClient143853() && YouTubeAuth.signedIn()) {
+            com.viitube.proxy.proto.ProtoWriter report = new com.viitube.proxy.proto.ProtoWriter();
+            report.writeBytes(1, formattedBytes(tr("Report")));
+            report.writeBytes(3, VideoActions.reportEndpoint(videoId));
+            menu.writeBytes(1, rawField(66441108, report.toByteArray()));
         }
         byte[] items = menu.toByteArray();
         // No item, no ⋮: the app shows the button for any menu, even an empty one.

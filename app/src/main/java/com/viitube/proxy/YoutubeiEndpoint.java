@@ -72,6 +72,7 @@ public class YoutubeiEndpoint implements Endpoint {
                                       Config config, Context context) throws Exception {
         // The language the proxy writes its own labels in, for this request's thread.
         YoutubeiResponses.setLanguage(InnertubeEndpoint.hl(config));
+        VideoActions.initialize(context);
         android.util.Log.i(TAG, "req " + mode + " " + session.getUri()
                 + (auth == null ? " (no auth)" : auth.toLowerCase(java.util.Locale.US).startsWith("bearer")
                         ? " (Bearer len " + auth.length() + ")" : " (" + auth.split(" ")[0] + ")"));
@@ -122,6 +123,8 @@ public class YoutubeiEndpoint implements Endpoint {
             if (notificationAction != null) return protobuf(notificationAction);
             byte[] commentAction = CommentActions.answer(path, body, config);
             if (commentAction != null) return protobuf(commentAction);
+            byte[] videoAction = VideoActions.answer(path, body, config, context);
+            if (videoAction != null) return protobuf(videoAction);
             // The apps drop a zero-length answer without calling back (the like button would never
             // turn on), so these get a message with one field the app does not know and skips.
             byte[] action = AccountActions.answer(path, body, config);
@@ -938,6 +941,7 @@ public class YoutubeiEndpoint implements Endpoint {
                     : InnertubeEndpoint.searchPage(topic, 1, 30, config, context, true).videos;
             HomePosts posts = homePosts(videos, config);
             extras.posts = posts.items;
+            videos = VideoActions.recommendations(videos);
             byte[] answer = YoutubeiResponses.home(version, videos, videos, now,
                     feedAvatars(videos, config), YouTubeAuth.signedIn(), extras);
             return protobuf(YoutubeiResponses.homeWithInboxBadge(answer, version, YouTubeAuth.signedIn()));
@@ -1029,6 +1033,8 @@ public class YoutubeiEndpoint implements Endpoint {
                 all.addAll(extras.subscriptionVideos);
                 HomePosts posts = YoutubeiResponses.isClient143853() ? homePosts(home, config) : new HomePosts();
                 extras.posts = posts.items;
+                home = VideoActions.recommendations(home);
+                second = VideoActions.recommendations(second);
                 byte[] answer = YoutubeiResponses.home(version, home, second, now,
                         feedAvatars(all, config), true, extras);
                 return protobuf(YoutubeiResponses.homeWithInboxBadge(answer, version, true));
@@ -1051,6 +1057,8 @@ public class YoutubeiEndpoint implements Endpoint {
             }
             HomePosts posts = YoutubeiResponses.isClient143853() ? homePosts(home, config) : new HomePosts();
             signedOut.posts = posts.items;
+            home = VideoActions.recommendations(home);
+            second = VideoActions.recommendations(second);
             byte[] answer = YoutubeiResponses.home(version, home, second, now,
                     feedAvatars(home, config), false, signedOut);
             return protobuf(YoutubeiResponses.homeWithInboxBadge(
@@ -1328,6 +1336,7 @@ public class YoutubeiEndpoint implements Endpoint {
                     chart.size() >= wanted && wanted < HOME_CHART_MAX, "-");
         }
         android.util.Log.i(TAG, "home from " + offset + ": " + page.size() + " videos");
+        page = VideoActions.recommendations(page);
         return protobuf(YoutubeiResponses.homeContinuation(page, System.currentTimeMillis(),
                 feedAvatars(page, config), next));
     }
@@ -2454,7 +2463,8 @@ public class YoutubeiEndpoint implements Endpoint {
         android.util.Log.i(TAG, "related videos of " + videoId + " from " + offset);
         InnertubeEndpoint.RelatedPage page = InnertubeEndpoint.relatedPage(videoId, offset, PAGE_SIZE, config);
         String next = nextToken(RELATED_TOKEN, offset, page.videos.size(), page.hasMore, videoId);
-        byte[] answer = YoutubeiResponses.relatedContinuation(page.videos, System.currentTimeMillis(), next);
+        byte[] answer = YoutubeiResponses.relatedContinuation(VideoActions.recommendations(page.videos),
+                System.currentTimeMillis(), next);
         if (!page.videos.isEmpty()) store(context, key, answer);
         if (!next.isEmpty()) {
             PREFETCHERS.execute(new RelatedPrefetch(videoId, offset + page.videos.size(), config));
@@ -3062,6 +3072,7 @@ public class YoutubeiEndpoint implements Endpoint {
     private static final String ANSWER_CACHE = "youtubei_v2";
 
     private static byte[] cached(Context context, String key, long maxAgeMs) {
+        key += "_video_actions1_" + VideoActions.signature();
         if (forceFreshBrowse()) return null;
         synchronized (MEMORY) {
             Object[] entry = MEMORY.get(key);
@@ -3091,15 +3102,16 @@ public class YoutubeiEndpoint implements Endpoint {
      * thread, because encoding and writing it would otherwise delay the answer itself.
      */
     private static void store(final Context context, final String key, final byte[] answer) {
+        final String scopedKey = key + "_video_actions1_" + VideoActions.signature();
         synchronized (MEMORY) {
-            MEMORY.put(key, new Object[]{answer, System.currentTimeMillis()});
+            MEMORY.put(scopedKey, new Object[]{answer, System.currentTimeMillis()});
         }
         WRITERS.execute(new Runnable() {
             @Override
             public void run() {
                 try {
                     HttpClient.writeBytes(
-                            HttpClient.cacheFile(context.getCacheDir(), ANSWER_CACHE, key), answer);
+                            HttpClient.cacheFile(context.getCacheDir(), ANSWER_CACHE, scopedKey), answer);
                 } catch (Exception e) {
                     android.util.Log.w(TAG, "Could not cache " + key + ": " + e);
                 }

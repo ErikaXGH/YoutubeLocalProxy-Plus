@@ -23,6 +23,11 @@ class LibraryRowsCheck {
     static final ThreadLocal<String> CLIENT_VERSION_FULL = new ThreadLocal<String>();
     static final int ICON_WATCH_LATER = 3, ICON_LIKES_PLAYLIST = 16, ICON_DOWNLOAD = 147;
     static final int ICON_SHARE = 100, ICON_ADDTO = 46, ADD_TO_PLAYLIST_ENDPOINT = 69487224;
+    static class VideoActions {
+        static byte[] feedbackEndpoint(String id, boolean channel) { return new byte[0]; }
+        static byte[] reportEndpoint(String id) { return new byte[0]; }
+        static byte[] watchLaterEndpoint(String id) { return new byte[0]; }
+    }
     static final int SHELF_COLLAPSED = 3, SHELF_MAX = 9, VERTICAL_LIST = 51431404, SHELF_VIDEO = 60373625;
     static final int CREATE_PLAYLIST_ENDPOINT = 85650004;
     static final String DEFAULT_PLAYLIST_THUMB = "https://i.ytimg.com/img/no_thumbnail.jpg";

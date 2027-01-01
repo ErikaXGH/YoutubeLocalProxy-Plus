@@ -250,6 +250,18 @@ divider. It includes the available song, artist, album, writers and licensing
 details, plus the native **Learn more** link. Videos without credits do not show
 the section; the proxy does not infer music from the title or category.
 
+The 14.38.53 search box receives native history suggestions with the clock icon
+and history text styling, including when signed in. These are the searches made
+through this proxy, not a download of the account's complete YouTube search history.
+
+Native video overflow menus include **Not interested** and **Don't recommend
+channel**, plus **Save to Watch later**, **Save to playlist**, **Share** and
+**Report** when signed in. Recommendation exclusions are stored locally, separately
+for the guest and signed-in account, and affect Home, Trending and related videos.
+Watch later and playlist saves go to YouTube. Reporting opens YouTube's native
+form using its own parameters and only submits when the user confirms the form;
+unavailable forms return an error rather than pretending a report succeeded.
+
 Active live streams have a native red **LIVE** thumbnail timestamp on 14.38.53
 feed cards. Upcoming broadcasts and completed live recordings are not marked
 live; regular video timestamps are unchanged. Active live videos show the available
