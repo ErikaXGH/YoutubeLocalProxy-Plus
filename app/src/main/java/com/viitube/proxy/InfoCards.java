@@ -18,13 +18,49 @@ final class InfoCards {
         return cards == null ? null : cards.optJSONObject("cardCollectionRenderer");
     }
 
+    /** The watch-next answer may keep the card collection below its top level. */
+    private static JSONObject nestedCollection(Object node) {
+        if (node instanceof JSONObject) {
+            JSONObject object = (JSONObject) node;
+            JSONObject found = object.optJSONObject("cardCollectionRenderer");
+            if (found != null) return found;
+            java.util.Iterator<String> names = object.keys();
+            while (names.hasNext()) {
+                found = nestedCollection(object.opt(names.next()));
+                if (found != null) return found;
+            }
+        } else if (node instanceof JSONArray) {
+            JSONArray array = (JSONArray) node;
+            for (int i = 0; i < array.length(); i++) {
+                JSONObject found = nestedCollection(array.opt(i));
+                if (found != null) return found;
+            }
+        }
+        return null;
+    }
+
     /** Whether the answer has a creator card; a correction notice alone does not count. */
     static boolean hasCards(JSONObject player) {
-        JSONObject renderer = collection(player);
+        return creatorCards(collection(player), false);
+    }
+
+    /** Whether a creator card says when its teaser appears. */
+    static boolean hasTimedCards(JSONObject player) {
+        return creatorCards(collection(player), true);
+    }
+
+    private static boolean creatorCards(JSONObject renderer, boolean timed) {
         JSONArray entries = renderer == null ? null : renderer.optJSONArray("cards");
         for (int i = 0; entries != null && i < entries.length(); i++) {
             JSONObject card = child(entries.optJSONObject(i), "cardRenderer");
-            if (card != null && !corrections(card)) return true;
+            if (card == null || corrections(card)) continue;
+            if (!timed) return true;
+            JSONArray cues = card.optJSONArray("cueRanges");
+            for (int j = 0; cues != null && j < cues.length(); j++) {
+                JSONObject cue = cues.optJSONObject(j);
+                if (cue != null && cue.optLong("startCardActiveMs", -1) >= 0
+                        && cue.optLong("teaserDurationMs", -1) > 0) return true;
+            }
         }
         return false;
     }
@@ -46,6 +82,10 @@ final class InfoCards {
 
     static AndroidPlayerProto.Root.InfoCards fromPlayer(JSONObject player, JSONObject next) {
         JSONObject renderer = collection(player);
+        if (!creatorCards(renderer, true)) {
+            JSONObject watch = nestedCollection(next);
+            if (creatorCards(watch, true)) renderer = watch;
+        }
         JSONArray entries = renderer == null ? null : renderer.optJSONArray("cards");
         if (entries == null) return null;
         JSONObject section = descriptionSection(next);
@@ -99,7 +139,7 @@ final class InfoCards {
             collection.addCard(new CardContainer().setCard(nativeCard));
         }
         // No timing is known for cards only the description lists, so they get no timed teaser.
-        if (!hasCards(player)) {
+        if (!creatorCards(renderer, false)) {
             for (int i = 0; described != null && i < described.length(); i++) {
                 Item item = described(child(described.optJSONObject(i), "compactInfocardRenderer"));
                 if (item == null) continue;

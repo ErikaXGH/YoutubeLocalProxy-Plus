@@ -2702,15 +2702,23 @@ public class YoutubeiEndpoint implements Endpoint {
                                           boolean playable) {
         if ((version != 14 && version != 15) || !playable) return;
         try {
-            JSONObject source = InfoCards.hasCards(player)
-                    ? player : PlayerLookup.fetchCreatorCards(videoId, config);
+            JSONObject source = player;
             JSONObject next = null;
-            if (InfoCards.needsContent(source)) {
+            // Player answers often omit the teaser timing, which the watch-next answer still has.
+            if (!InfoCards.hasTimedCards(player) || InfoCards.needsContent(player)) {
                 try {
                     next = InnertubeEndpoint.requestFast("next",
                             InnertubeEndpoint.context(config).put("videoId", videoId), config);
                 } catch (Exception e) {
                     android.util.Log.w(TAG, "Info card content lookup failed for " + videoId + ": " + e);
+                }
+            }
+            if (!InfoCards.hasCards(player)) {
+                try {
+                    source = PlayerLookup.fetchCreatorCards(videoId, config);
+                } catch (Exception e) {
+                    // The watch-next answer can still supply the cards on its own.
+                    android.util.Log.w(TAG, "No creator card player for " + videoId + ": " + e);
                 }
             }
             info.infoCards = InfoCards.fromPlayer(source, next);

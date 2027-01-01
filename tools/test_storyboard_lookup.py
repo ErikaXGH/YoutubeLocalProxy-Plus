@@ -105,6 +105,7 @@ class StoryboardLookupCheck {
         static boolean hasCards(JSONObject player) {
             return player != null && player.optJSONObject("videoCard") != null;
         }
+        static boolean hasTimedCards(JSONObject player) { return hasCards(player); }
         static boolean needsContent(JSONObject player) { return false; }
         static Object fromPlayer(JSONObject player, JSONObject next) {
             return player == null ? null : player.optJSONObject("videoCard");

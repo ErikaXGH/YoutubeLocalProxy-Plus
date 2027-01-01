@@ -15,6 +15,8 @@ public class JSONObject {
     final Map<String, Object> values = new HashMap<String, Object>();
     public JSONObject put(String name, Object value) { values.put(name, value); return this; }
     @Override public String toString() { return values.toString(); }
+    public Iterator<String> keys() { return values.keySet().iterator(); }
+    public Object opt(String name) { return values.get(name); }
     public JSONObject optJSONObject(String name) {
         Object v = values.get(name); return v instanceof JSONObject ? (JSONObject) v : null;
     }
@@ -41,6 +43,7 @@ public class JSONArray {
     final List<Object> values = new ArrayList<Object>();
     public JSONArray put(Object value) { values.add(value); return this; }
     public int length() { return values.size(); }
+    public Object opt(int index) { return values.get(index); }
     public JSONObject optJSONObject(int index) {
         Object v = values.get(index); return v instanceof JSONObject ? (JSONObject) v : null;
     }
@@ -225,6 +228,23 @@ class InfoCardsCheck {
                 .getCollection();
         check(collection.getCardCount() == 1 && collection.getCard(0).getCard().getContent().getVideo()
                 .getTitle().getSimpleText().equals("Next video"), "notice does not take a card's content");
+
+        // Watch-next carries the teaser timing even when the player answer has none.
+        JSONObject timed = new JSONObject().put("cardRenderer", new JSONObject()
+                .put("teaser", new JSONObject().put("simpleCardTeaserRenderer",
+                        new JSONObject().put("message", txt("Amazing tools"))))
+                .put("cueRanges", new JSONArray().put(new JSONObject()
+                        .put("startCardActiveMs", "5575").put("teaserDurationMs", "6000"))));
+        next.put("frameworkUpdates", new JSONArray().put(player(new JSONArray().put(timed))));
+        for (JSONObject answer : new JSONObject[] {noticeOnly,
+                player(new JSONArray()).put("videoDetails", new JSONObject().put("channelId", "UCown"))}) {
+            card = InfoCards.fromPlayer(answer, next).getCollection().getCard(0).getCard();
+            check(card.getCueCount() == 1 && card.getCue(0).getStart() == 5575
+                    && card.getTeaser().getTeaser().getMessage().getSimpleText().equals("Amazing tools"),
+                    "teaser from watch-next");
+        }
+        check(InfoCards.fromPlayer(new JSONObject(), next).getCollection().getCard(0).getCard()
+                .getCue(0).getTeaserDuration() == 6000, "player without any card collection");
     }
 
     static String text(byte[] message, int number) throws Exception {

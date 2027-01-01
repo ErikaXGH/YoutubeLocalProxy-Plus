@@ -545,7 +545,8 @@ On versions 14 and 15, video, playlist and channel info cards use the native car
 timed suggestion teaser when YouTube supplies card data. The creator's teaser text and timing are
 preserved; an omitted post-teaser icon duration does not discard the teaser. Current YouTube player
 answers often carry only the teaser and timing, so card contents are read from the watch-next
-description list. Link cards open their address, and a card with unknown contents leads to the
+description list. When the player answer has no teaser timing, the timed cards of the watch-next
+answer are used instead. Correction notices are left out, since the app has no corrections panel. Link cards open their address, and a card with unknown contents leads to the
 creator's channel. If a successful
 metadata player response omits cards, the proxy also reads the signed-in watch page,
 independently of seek-preview failures. Selecting a card opens its supplied watch or channel
