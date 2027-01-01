@@ -4324,6 +4324,8 @@ final class YoutubeiResponses {
         String storyboardSpec = "";
         boolean isEquirectangular;
         AndroidPlayerProto.Root.InfoCards infoCards;
+        /** Encoded end screen and watermark fields, see {@link CreatorOverlays}. */
+        byte[] creatorOverlays;
         /** Set when there is nothing to play; the app shows it instead of starting the player. */
         String error = "";
         final java.util.List<StreamFormat> formats = new java.util.ArrayList<StreamFormat>();
@@ -4599,7 +4601,11 @@ final class YoutubeiResponses {
                 .setIsUnpluggedCorpus(0)
                 .setIsLiveContent(0));
         root.setPbVarious69("CAA%3D");
-        return root.toByteArray();
+        if (info.creatorOverlays == null) return root.toByteArray();
+        com.viitube.proxy.proto.ProtoWriter answer = new com.viitube.proxy.proto.ProtoWriter();
+        answer.writeRawBytes(root.toByteArray());
+        answer.writeRawBytes(info.creatorOverlays);
+        return answer.toByteArray();
     }
 
     // ------------------------------------------------------------------ guide and resolve_url

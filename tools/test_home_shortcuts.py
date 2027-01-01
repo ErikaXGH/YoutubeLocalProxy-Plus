@@ -91,6 +91,11 @@ class HomeShortcutsCheck {
             Video(String id) { this.id = id; }
         }
     }
+    static class VideoActions {
+        static List<InnertubeEndpoint.Video> recommendations(List<InnertubeEndpoint.Video> videos) {
+            return videos;
+        }
+    }
     static class HomeExtras {
         List<String> topics = new ArrayList<>();
         Map<String, String> topicParams = new HashMap<>();

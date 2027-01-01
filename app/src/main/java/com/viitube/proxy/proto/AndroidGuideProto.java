@@ -407,7 +407,7 @@ public final class AndroidGuideProto {
                 for (int i = 0; i < mNavigation.size(); i++) writer.writeMessage(2, mNavigation.get(i));
                 for (int i = 0; i < mTitle.size(); i++) writer.writeMessage(3, mTitle.get(i));
                 for (int i = 0; i < mIcon.size(); i++) writer.writeMessage(5, mIcon.get(i));
-                if (mNewContentIndicator != null) writer.writeMessage(7, mNewContentIndicator);
+                if (mNewContentIndicator != null) writer.writeMessage(6, mNewContentIndicator);
             }
 
             @Override
@@ -431,7 +431,7 @@ public final class AndroidGuideProto {
                             if ((tag & 7) != 2) { reader.skip(tag); break; }
                             { AndroidGuideProto.PivotBarItem.PivotBarItemRenderer.IconContainer item = new AndroidGuideProto.PivotBarItem.PivotBarItemRenderer.IconContainer(); item.mergeFrom(reader.readMessage()); mIcon.add(item); }
                             break;
-                        case 7:
+                        case 6:
                             if ((tag & 7) != 2) { reader.skip(tag); break; }
                             if (mNewContentIndicator == null) mNewContentIndicator = new AndroidGuideProto.PivotBarItem.PivotBarItemRenderer.NewContent();
                             mNewContentIndicator.mergeFrom(reader.readMessage());

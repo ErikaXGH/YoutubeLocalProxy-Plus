@@ -2679,7 +2679,21 @@ public class YoutubeiEndpoint implements Endpoint {
         }
         boolean watchLookupFailed = populateStoryboard(info, player, videoId, config, version, playable);
         populateInfoCards(info, player, videoId, config, version, playable, watchLookupFailed);
+        populateCreatorOverlays(info, player, videoId, config, version, playable, watchLookupFailed);
         return protobuf(YoutubeiResponses.player(info, version));
+    }
+
+    private static void populateCreatorOverlays(YoutubeiResponses.PlayerInfo info, JSONObject player,
+                                                String videoId, Config config, int version,
+                                                boolean playable, boolean watchLookupFailed) {
+        if (version != 14 || !playable) return;
+        try {
+            JSONObject source = CreatorOverlays.present(player) || watchLookupFailed
+                    ? player : PlayerLookup.fetchInfoCardPlayer(videoId, config);
+            info.creatorOverlays = CreatorOverlays.fromPlayer(source);
+        } catch (Exception e) {
+            android.util.Log.w(TAG, "End screen lookup failed for " + videoId + ": " + e);
+        }
     }
 
     private static void populateInfoCards(YoutubeiResponses.PlayerInfo info, JSONObject player,

@@ -254,6 +254,21 @@ The 14.38.53 search box receives native history suggestions with the clock icon
 and history text styling, including when signed in. These are the searches made
 through this proxy, not a download of the account's complete YouTube search history.
 
+**This requires a patched APK.** The app hardcodes `suggestqueries.google.com`, so an
+unpatched app never asks the proxy. With apktool, zipalign and apksigner installed:
+
+```sh
+python3 tools/patch_youtube_suggestions.py youtube.apk patched.apk \
+    --key testkey.pk8 --cert testkey.x509.pem
+```
+
+Use the key that signed the installed app to update it in place.
+
+On 14.38.53, the creator's channel watermark appears in the bottom right of the
+fullscreen player and creator end screens offer their video, playlist and channel
+elements, when YouTube supplies them. A signed-in account shows the red dot on the
+Subscriptions tab. These have not been verified on a device.
+
 Native video overflow menus include **Not interested** and **Don't recommend
 channel**, plus **Save to Watch later**, **Save to playlist**, **Share** and
 **Report** when signed in. Recommendation exclusions are stored locally, separately
