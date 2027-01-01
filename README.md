@@ -244,6 +244,12 @@ port, with the same data as the GData feeds:
 | `GET /feeds/api/videos/ID/captions` | The same tracks as the caption feed of the GData API, for the apps that ask for that. |
 | `config`, `deviceregistration/v1/devices`, `c2dm/register3`, `device_204` | Start-up stubs. |
 
+On 14.38.53, videos with music credits supplied by YouTube show a native **Music in
+this video** section below the description's category, separated by a short
+divider. It includes the available song, artist, album, writers and licensing
+details, plus the native **Learn more** link. Videos without credits do not show
+the section; the proxy does not infer music from the title or category.
+
 ### The 2017 apps (version 12 and newer)
 
 These apps ignore two of the messages the 2015-2016 apps used, so they are answered differently:

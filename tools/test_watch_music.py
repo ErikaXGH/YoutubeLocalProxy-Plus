@@ -1,0 +1,140 @@
+#!/usr/bin/env python3
+"""Check music credits fetched from modern and legacy watch responses."""
+
+from pathlib import Path
+import subprocess
+import tempfile
+
+root = Path(__file__).resolve().parents[1]
+source = (root / "app/src/main/java/com/viitube/proxy/InnertubeEndpoint.java").read_text()
+
+
+def extract(signature):
+    start = source.index(signature)
+    return source[start:source.index("\n    }", start) + len("\n    }")]
+
+
+assert "page.video.musicMetadataRows.addAll(musicMetadataRows(response));" in source
+java = """
+import java.util.*;
+import org.json.*;
+class WatchMusicCheck {
+""" + "\n".join(extract(s) for s in (
+    "    private static List<String[]> musicMetadataRows(",
+    "    private static void addMusicMetadataRow(",
+    "        private static void collectObjects(",
+    "    private static String runs(",
+)) + """
+    static void check(boolean value, String message) {
+        if (!value) throw new AssertionError(message);
+    }
+    static JSONObject txt(String s) { return new JSONObject().put("simpleText", s); }
+    static JSONObject info(String title, String value, String expanded) {
+        return new JSONObject().put("infoRowRenderer", new JSONObject()
+            .put("title", txt(title)).put("defaultMetadata", txt(value))
+            .put("expandedMetadata", txt(expanded)));
+    }
+    static JSONObject section(JSONArray rows) {
+        return new JSONObject().put("videoDescriptionMusicSectionRenderer", new JSONObject()
+            .put("carouselLockups", new JSONArray().put(new JSONObject()
+                .put("carouselLockupRenderer", new JSONObject().put("infoRows", rows)))));
+    }
+    static JSONObject legacy(String title, String... values) {
+        JSONArray contents = new JSONArray();
+        for (String value : values) contents.put(txt(value));
+        return new JSONObject().put("metadataRowRenderer", new JSONObject()
+            .put("title", txt(title)).put("contents", contents));
+    }
+    public static void main(String[] args) {
+        check(musicMetadataRows(new JSONObject()).isEmpty(), "no music");
+        JSONObject modern = section(new JSONArray()
+            .put(info("Song", "Short title", "Full song title"))
+            .put(info("Artist", "  Artist  ", ""))
+            .put(info("Album", "", ""))
+            .put(info("Licensed to YouTube by", "WMG; Publisher", "")));
+        List<String[]> rows = musicMetadataRows(modern);
+        check(rows.size() == 3, "empty values skipped");
+        check(rows.get(0)[1].equals("Full song title"), "expanded metadata preferred");
+        check(rows.get(1)[1].equals("Artist"), "values trimmed");
+        JSONObject second = section(new JSONArray().put(info("Song", "Second song", ""))
+            .put(info("Artist", "Artist", "")));
+        JSONObject combined = new JSONObject().put("panels", new JSONArray().put(modern).put(second));
+        check(musicMetadataRows(combined).size() == 5,
+            "all songs collected with their artists even when the artist is shared");
+        JSONObject localized = section(new JSONArray()
+            .put(info("Utwór", "Polish song", ""))
+            .put(info("Wykonawca", "Polish artist", ""))
+            .put(info("Licencja udzielona YouTube przez", "Label", "")));
+        rows = musicMetadataRows(localized);
+        check(rows.get(0)[0].equals("Song") && rows.get(1)[0].equals("Artist")
+            && rows.get(2)[0].equals("Licensed to YouTube by"), "localized labels normalized");
+        check(musicMetadataRows(section(new JSONArray().put(info("歌曲", "Song", ""))))
+            .size() == 1, "other languages retained in explicit music sections");
+        JSONArray legacyRows = new JSONArray()
+            .put(legacy("Category", "Music"))
+            .put(legacy("Song", "Legacy song"))
+            .put(legacy("Artist", "Artist"))
+            .put(legacy("LICENSED TO YOUTUBE BY", "Label", "Publisher"))
+            .put(legacy("Artist", " Artist "));
+        JSONObject old = new JSONObject().put("metadataRowContainerRenderer",
+            new JSONObject().put("rows", legacyRows));
+        rows = musicMetadataRows(old);
+        check(rows.size() == 3 && rows.get(2)[1].equals("Label; Publisher"),
+            "legacy music, complete licensing and deduplication");
+        check(musicMetadataRows(new JSONObject().put("metadataRowContainerRenderer",
+            new JSONObject().put("rows", new JSONArray().put(legacy("Category", "Music")))))
+            .isEmpty(), "music category alone is not a credit");
+        check(musicMetadataRows(new JSONObject().put("metadataRowContainerRenderer",
+            new JSONObject().put("rows", new JSONArray().put(legacy("Artist", "Someone")))))
+            .isEmpty(), "unrelated legacy artist row is not music");
+        combined.put("legacy", old);
+        check(musicMetadataRows(combined).size() == 5, "modern and legacy are not duplicated");
+    }
+}
+"""
+
+object_stub = """
+package org.json;
+import java.util.*;
+public class JSONObject {
+    final Map<String, Object> values = new LinkedHashMap<String, Object>();
+    public JSONObject put(String k, Object v) { values.put(k, v); return this; }
+    public Object opt(String k) { return values.get(k); }
+    public Iterator<String> keys() { return values.keySet().iterator(); }
+    public JSONObject optJSONObject(String k) {
+        Object v = opt(k); return v instanceof JSONObject ? (JSONObject) v : null;
+    }
+    public JSONArray optJSONArray(String k) {
+        Object v = opt(k); return v instanceof JSONArray ? (JSONArray) v : null;
+    }
+    public String optString(String k, String fallback) {
+        Object v = opt(k); return v instanceof String ? (String) v : fallback;
+    }
+}
+"""
+array_stub = """
+package org.json;
+import java.util.*;
+public class JSONArray {
+    final List<Object> values = new ArrayList<Object>();
+    public JSONArray put(Object v) { values.add(v); return this; }
+    public int length() { return values.size(); }
+    public Object opt(int i) { return values.get(i); }
+    public JSONObject optJSONObject(int i) {
+        Object v = opt(i); return v instanceof JSONObject ? (JSONObject) v : null;
+    }
+}
+"""
+
+with tempfile.TemporaryDirectory() as directory:
+    directory = Path(directory)
+    files = []
+    for name, text in (("WatchMusicCheck.java", java), ("org/json/JSONObject.java", object_stub),
+                       ("org/json/JSONArray.java", array_stub)):
+        path = directory / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text)
+        files.append(str(path))
+    subprocess.run(["javac", "-d", str(directory), *files], check=True)
+    subprocess.run(["java", "-cp", str(directory), "WatchMusicCheck"], check=True)
+print("Watch music credits checks passed")

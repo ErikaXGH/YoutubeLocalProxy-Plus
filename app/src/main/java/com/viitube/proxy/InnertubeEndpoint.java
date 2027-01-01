@@ -1087,20 +1087,25 @@ public class InnertubeEndpoint implements Endpoint {
 
     private static List<String[]> musicMetadataRows(JSONObject response) {
         List<String[]> rows = new ArrayList<String[]>();
-        JSONObject musicSection = firstObject(response, "videoDescriptionMusicSectionRenderer");
-        JSONArray carousels = musicSection == null ? null : musicSection.optJSONArray("carouselLockups");
-        for (int i = 0; carousels != null && i < carousels.length(); i++) {
-            JSONObject carousel = carousels.optJSONObject(i);
-            JSONObject lockup = carousel == null ? null : carousel.optJSONObject("carouselLockupRenderer");
-            JSONArray infoRows = lockup == null ? null : lockup.optJSONArray("infoRows");
-            for (int j = 0; infoRows != null && j < infoRows.length(); j++) {
-                JSONObject entry = infoRows.optJSONObject(j);
-                JSONObject info = entry == null ? null : entry.optJSONObject("infoRowRenderer");
-                if (info == null) continue;
-                addMusicMetadataRow(rows, runs(info.optJSONObject("title")),
-                        runs(info.optJSONObject("defaultMetadata")));
+        List<JSONObject> sections = new ArrayList<JSONObject>();
+        collectObjects(response, "videoDescriptionMusicSectionRenderer", sections, 16);
+        for (JSONObject musicSection : sections) {
+            JSONArray carousels = musicSection.optJSONArray("carouselLockups");
+            for (int i = 0; carousels != null && i < carousels.length(); i++) {
+                JSONObject carousel = carousels.optJSONObject(i);
+                JSONObject lockup = carousel == null ? null : carousel.optJSONObject("carouselLockupRenderer");
+                JSONArray infoRows = lockup == null ? null : lockup.optJSONArray("infoRows");
+                for (int j = 0; infoRows != null && j < infoRows.length(); j++) {
+                    JSONObject entry = infoRows.optJSONObject(j);
+                    JSONObject info = entry == null ? null : entry.optJSONObject("infoRowRenderer");
+                    if (info == null) continue;
+                    String value = runs(info.optJSONObject("expandedMetadata"));
+                    if (value.isEmpty()) value = runs(info.optJSONObject("defaultMetadata"));
+                    addMusicMetadataRow(rows, runs(info.optJSONObject("title")), value, true);
+                }
             }
         }
+        if (!rows.isEmpty()) return rows;
 
         List<JSONObject> containers = new ArrayList<JSONObject>();
         collectObjects(response, "metadataRowContainerRenderer", containers, 16);
@@ -1111,9 +1116,14 @@ public class InnertubeEndpoint implements Endpoint {
                 JSONObject row = entry == null ? null : entry.optJSONObject("metadataRowRenderer");
                 if (row == null) continue;
                 JSONArray contents = row.optJSONArray("contents");
-                addMusicMetadataRow(rows, runs(row.optJSONObject("title")),
-                        contents == null || contents.length() == 0
-                                ? "" : runs(contents.optJSONObject(0)));
+                StringBuilder value = new StringBuilder();
+                for (int j = 0; contents != null && j < contents.length(); j++) {
+                    String part = runs(contents.optJSONObject(j));
+                    if (part.isEmpty()) continue;
+                    if (value.length() > 0) value.append("; ");
+                    value.append(part);
+                }
+                addMusicMetadataRow(rows, runs(row.optJSONObject("title")), value.toString(), false);
             }
         }
 
@@ -1127,18 +1137,22 @@ public class InnertubeEndpoint implements Endpoint {
         return hasSong ? rows : new ArrayList<String[]>();
     }
 
-    private static void addMusicMetadataRow(List<String[]> rows, String rawLabel, String value) {
+    private static void addMusicMetadataRow(List<String[]> rows, String rawLabel, String value,
+                                           boolean musicSection) {
         String label = rawLabel == null ? "" : rawLabel.trim();
         String normalized = label.toUpperCase(Locale.US);
-        if ("SONG".equals(normalized)) label = "Song";
-        else if ("MUSIC".equals(normalized)) label = "Music";
-        else if ("ARTIST".equals(normalized)) label = "Artist";
+        if ("SONG".equals(normalized) || "UTW\u00d3R".equals(normalized)) label = "Song";
+        else if ("MUSIC".equals(normalized) || "MUZYKA".equals(normalized)) label = "Music";
+        else if ("ARTIST".equals(normalized) || "WYKONAWCA".equals(normalized)) label = "Artist";
         else if ("ALBUM".equals(normalized)) label = "Album";
-        else if ("WRITERS".equals(normalized)) label = "Writers";
-        else if (normalized.startsWith("LICENSED")) label = "Licensed to YouTube by";
-        else return;
+        else if ("WRITERS".equals(normalized) || "AUTORZY".equals(normalized)) label = "Writers";
+        else if (normalized.startsWith("LICENSED") || normalized.startsWith("LICENCJA"))
+            label = "Licensed to YouTube by";
+        else if (!musicSection) return;
+        if (label.isEmpty()) return;
         if (value == null || value.trim().isEmpty()) return;
-        for (String[] existing : rows) {
+        value = value.trim();
+        if (!musicSection) for (String[] existing : rows) {
             if (label.equals(existing[0]) && value.equals(existing[1])) return;
         }
         rows.add(new String[]{label, value.trim()});

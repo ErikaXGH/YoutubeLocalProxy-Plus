@@ -212,6 +212,12 @@ final class YoutubeiResponses {
         if ("Download".equals(english)) return "Pobierz";
         if ("likes".equals(english)) return "polubień";
         if ("About".equals(english)) return "Informacje";
+        if ("Music in this video".equals(english)) return "Muzyka w tym filmie";
+        if ("Learn more".equals(english)) return "Wi\u0119cej informacji";
+        if ("Song".equals(english)) return "Utw\u00f3r";
+        if ("Artist".equals(english)) return "Wykonawca";
+        if ("Writers".equals(english)) return "Autorzy";
+        if ("Licensed to YouTube by".equals(english)) return "Licencja udzielona YouTube przez";
         if ("Channels".equals(english)) return "Kanały";
         if ("This channel doesn't feature any other channels.".equals(english))
             return "Ten kanał nie poleca żadnych innych kanałów.";
@@ -4134,25 +4140,39 @@ final class YoutubeiResponses {
     private static byte[] watchMetadataRows(String category, List<String[]> musicRows) {
         if (!isClient143853()) return null;
         com.viitube.proxy.proto.ProtoWriter container = new com.viitube.proxy.proto.ProtoWriter();
+        List<String[]> validMusic = new java.util.ArrayList<String[]>();
+        if (musicRows != null) for (String[] row : musicRows) {
+            if (row != null && row.length >= 2 && row[0] != null && !row[0].trim().isEmpty()
+                    && row[1] != null && !row[1].trim().isEmpty()) validMusic.add(row);
+        }
         boolean hasRows = false;
         if (category != null && !category.trim().isEmpty()) {
-            container.writeBytes(1, metadataRow(tr("Category"), category.trim(), true));
+            container.writeBytes(1, metadataRow(tr("Category"), category.trim(), true,
+                    !validMusic.isEmpty()));
             hasRows = true;
         }
-        if (musicRows != null && !musicRows.isEmpty()) {
-            container.writeBytes(1, metadataRow(tr("Music in this video"), "", false));
-            for (String[] musicRow : musicRows) {
-                if (musicRow == null || musicRow.length < 2
-                        || musicRow[0] == null || musicRow[0].trim().isEmpty()
-                        || musicRow[1] == null || musicRow[1].trim().isEmpty()) continue;
-                container.writeBytes(1, metadataRow(tr(musicRow[0].trim()), musicRow[1].trim(), false));
-                hasRows = true;
+        if (!validMusic.isEmpty()) {
+            com.viitube.proxy.proto.ProtoWriter title = new com.viitube.proxy.proto.ProtoWriter();
+            title.writeBytes(1, formattedBytes(tr("Music in this video")));
+            container.writeBytes(1, rawField(172034876, title.toByteArray()));
+            // 14.38.53 supports clickable header text, but not the older standalone link row.
+            com.viitube.proxy.proto.ProtoWriter more = new com.viitube.proxy.proto.ProtoWriter();
+            more.writeMessage(1, new AndroidFullNextProto.TextRuns().addRun(
+                    new AndroidFullNextProto.TextRuns.TextRun().setText(tr("Learn more"))
+                            .setColor(0xff065fd4).setNavigation(
+                                    new AndroidFullNextProto.NavigationData().setUrl(
+                                            "https://support.google.com/youtube/answer/7680188"))));
+            container.writeBytes(1, rawField(172034876, more.toByteArray()));
+            for (String[] musicRow : validMusic) {
+                container.writeBytes(1, metadataRow(tr(musicRow[0].trim()), musicRow[1].trim(),
+                        false, false));
             }
+            hasRows = true;
         }
         return hasRows ? rawField(71271859, container.toByteArray()) : null;
     }
 
-    private static byte[] metadataRow(String label, String value, boolean blueValue) {
+    private static byte[] metadataRow(String label, String value, boolean blueValue, boolean divider) {
         com.viitube.proxy.proto.ProtoWriter row = new com.viitube.proxy.proto.ProtoWriter();
         row.writeBytes(1, formattedBytes(label));
         if (value != null && !value.isEmpty()) {
@@ -4161,6 +4181,7 @@ final class YoutubeiResponses {
             if (blueValue) valueRun.writeUInt32(8, 0xff065fd4);
             row.writeBytes(2, rawField(1, valueRun.toByteArray()));
         }
+        if (divider) row.writeBool(5, true);
         return rawField(71300886, row.toByteArray());
     }
 

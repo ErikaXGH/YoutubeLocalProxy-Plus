@@ -309,8 +309,14 @@ message videoMetadataRows {
             message row {
                 optional textRuns title = 1;
                 repeated textRuns contents = 2;
+                optional bool hasDivider = 5;
             }
             optional row metadataRow = 71300886;
+            message sectionHeader {
+                optional textRuns title = 1;
+                optional bool hasDivider = 2;
+            }
+            optional sectionHeader header = 172034876;
         }
         repeated supportedRow rows = 1;
     }
