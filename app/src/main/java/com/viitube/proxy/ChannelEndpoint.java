@@ -715,7 +715,8 @@ public class ChannelEndpoint implements Endpoint {
             info.views = about.optString("viewCountText", "");
             JSONObject joined = about.optJSONObject("joinedDateText");
             info.joined = joined == null ? "" : joined.optString("content", "");
-            if (info.subscribers.isEmpty()) info.subscribers = about.optString("subscriberCountText", "");
+            info.subscribers = SubscriberCount.preferExact(info.subscribers,
+                    about.optString("subscriberCountText", ""));
             if (info.uploads.isEmpty()) info.uploads = about.optString("videoCountText", "");
             JSONArray links = about.optJSONArray("links");
             if (links != null) {

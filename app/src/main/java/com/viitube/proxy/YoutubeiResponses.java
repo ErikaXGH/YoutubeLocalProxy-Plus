@@ -1844,7 +1844,7 @@ final class YoutubeiResponses {
                 .setChannelId(channelId)
                 .setChannelName(name)
                 .addAvatars(browseThumbnails(largeAvatar(avatarOrDefault(info.avatar)), 240, 240))
-                .addSubscribeCount(browseRuns(subscriberText(info.subscribers)));
+                .addSubscribeCount(browseRuns(channelSubscriberText(info.subscribers)));
         // No subscribe button on the account's own channel.
         boolean own = YouTubeAuth.signedIn() && channelId.equals(YouTubeAuth.ownChannel());
         if (!own) c4.addSubscribeButton(new VideoListProto.SubscribeButtonData().addContent(subscribe));
@@ -2483,6 +2483,12 @@ final class YoutubeiResponses {
     static String subscriberText(String subscribers) {
         if (subscribers == null || subscribers.trim().isEmpty()) return "";
         return shortCount(parseCount(subscribers), "subscribers");
+    }
+
+    static String channelSubscriberText(String subscribers) {
+        if (subscribers == null || subscribers.trim().isEmpty()) return "";
+        long count = SubscriberCount.exact(subscribers);
+        return count >= 0 ? fullCount(count, "subscriber", "subscribers") : subscribers.trim();
     }
 
     // The playlist header's buttons (playlistHeaderRenderer aesr of 12.45.56, drawn by gbk).

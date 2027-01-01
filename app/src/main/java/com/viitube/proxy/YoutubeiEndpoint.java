@@ -1763,7 +1763,7 @@ public class YoutubeiEndpoint implements Endpoint {
         boolean withCommunity = clientMajorVersion >= YoutubeiResponses.COMMUNITY_TAB_VERSION;
         AccountActions.refreshSubscriptions(config);
         boolean own = YouTubeAuth.signedIn() && channelId.equals(ownChannel(config));
-        String key = "channel4_" + channelId + (withCommunity ? "_c" : "")
+        String key = "channel5_" + channelId + (withCommunity ? "_c" : "")
                 + (YoutubeiResponses.isClient143853() ? "_bell1_featured2_poststyle1_poll2_video2_detail"
                 : YoutubeiResponses.supportsNativeCommunityPosts() ? "_post15_poll2_video2" : "")
                 + (sort >= 0 ? "_sort" + sort : "")
