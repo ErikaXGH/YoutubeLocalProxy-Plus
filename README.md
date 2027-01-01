@@ -542,7 +542,8 @@ been verified on a device. Live videos keep their existing speed behavior, and o
 versions keep their existing settings.
 
 On versions 14 and 15, video, playlist and channel info cards use the native card button and animated,
-timed suggestion teaser when YouTube supplies card data. The creator's teaser text and timing are
+timed suggestion teaser when YouTube supplies card data. The teaser reads "Suggested: " followed by
+the creator's text, or the card's title when there is none. The creator's text and timing are
 preserved; an omitted post-teaser icon duration does not discard the teaser. Current YouTube player
 answers often carry only the teaser and timing, so card contents are read from the watch-next
 description list. When the player answer has no teaser timing, the timed cards of the watch-next

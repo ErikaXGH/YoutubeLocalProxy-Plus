@@ -120,7 +120,8 @@ final class InfoCards {
             }
             if (item == null) continue;
             Card.Content nativeContent = item.content();
-            if (message.isEmpty()) message = "Suggested: " + item.title;
+            if (message.isEmpty()) message = item.title;
+            if (!message.startsWith("Suggested")) message = "Suggested: " + message;
             Card nativeCard = new Card()
                     .setTeaser(new Card.TeaserContainer().setTeaser(
                             new Card.TeaserContainer.TeaserRenderer().setMessage(formatted(message))))

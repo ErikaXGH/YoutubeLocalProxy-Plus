@@ -210,7 +210,7 @@ class InfoCardsCheck {
         check(action.readTag() == 10 && action.readString().equals("https://example.test/a"), "link card");
         card = InfoCards.fromPlayer(current, null).getCollection().getCard(0).getCard();
         check(card.getContent().getChannel().getTitle().getSimpleText().equals("Own")
-                && card.getTeaser().getTeaser().getMessage().getSimpleText().equals("Watch this")
+                && card.getTeaser().getTeaser().getMessage().getSimpleText().equals("Suggested: Watch this")
                 && card.getCueCount() == 1, "teaser kept without watch-next");
 
         JSONObject notice = new JSONObject().put("cardRenderer", new JSONObject()
@@ -240,7 +240,7 @@ class InfoCardsCheck {
                 player(new JSONArray()).put("videoDetails", new JSONObject().put("channelId", "UCown"))}) {
             card = InfoCards.fromPlayer(answer, next).getCollection().getCard(0).getCard();
             check(card.getCueCount() == 1 && card.getCue(0).getStart() == 5575
-                    && card.getTeaser().getTeaser().getMessage().getSimpleText().equals("Amazing tools"),
+                    && card.getTeaser().getTeaser().getMessage().getSimpleText().equals("Suggested: Amazing tools"),
                     "teaser from watch-next");
         }
         check(InfoCards.fromPlayer(new JSONObject(), next).getCollection().getCard(0).getCard()
