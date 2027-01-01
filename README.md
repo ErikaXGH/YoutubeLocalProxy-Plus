@@ -538,9 +538,12 @@ VR availability still requires a gyroscope and compatible playback support. Neit
 been verified on a device. Live videos keep their existing speed behavior, and other client
 versions keep their existing settings.
 
-On versions 14 and 15, compatible video info cards use the native card button and animated,
-timed suggestion teaser when YouTube supplies card data. Selecting a video opens its supplied
-watch endpoint. On 14.38.53, channel end-screen popups include the native subscription control
+On versions 14 and 15, video, playlist and channel info cards use the native card button and animated,
+timed suggestion teaser when YouTube supplies card data. The creator's teaser text and timing are
+preserved; an omitted post-teaser icon duration does not discard the teaser. If a successful
+metadata player response omits compatible cards, the proxy also reads the signed-in watch page,
+independently of seek-preview failures. Selecting a card opens its supplied watch or channel
+endpoint. On 14.38.53, channel end-screen popups include the native subscription control
 alongside the channel link. Watermarks are fetched separately when only end screens were returned,
 and images without dimensions receive a visible size. These changes have not been verified on a device.
 

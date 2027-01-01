@@ -125,6 +125,49 @@ class InfoCardsCheck {
         check(card.getCueCount() == 2 && card.getCue(1).getStart() == 60000, "all teaser cues retained");
         check(card.getTeaser().getTeaser().getMessage().getSimpleText().equals("Suggested: Video title"),
                 "missing teaser text includes suggested video title");
+        JSONObject omittedIcon = new JSONObject().put("startCardActiveMs", "12000")
+                .put("teaserDurationMs", "5000");
+        JSONObject nativePlayer = player(new JSONArray().put(entry(content, omittedIcon)));
+        nativePlayer.optJSONObject("cards").optJSONObject("cardCollectionRenderer")
+                .put("iconDisplayTimeMs", "2500");
+        collection = InfoCards.fromPlayer(nativePlayer).getCollection();
+        card = collection.getCard(0).getCard();
+        check(collection.getIconDisplayTime() == 2500, "creator's icon display time");
+        check(card.getCueCount() == 1 && card.getCue(0).getStart() == 12000
+                && card.getCue(0).getTeaserDuration() == 5000
+                && card.getCue(0).getIconAfterTeaser() == 0, "omitted icon duration retains teaser");
+        check(InfoCards.fromPlayer(player(new JSONArray().put(entry(new JSONObject()
+                .put("videoInfoCardContentRenderer", new JSONObject().put("videoTitle", txt("Broken"))),
+                omittedIcon)))) == null, "unusable navigation must not enable a dead card");
+        JSONObject playlist = new JSONObject().put("playlistTitle", txt("Creator playlist"))
+                .put("videoCountText", txt("10 videos")).put("action", new JSONObject()
+                        .put("watchEndpoint", new JSONObject().put("videoId", "abcdefghijk")
+                                .put("playlistId", "PLcreator")));
+        JSONObject channel = new JSONObject().put("channelTitle", txt("Creator channel"))
+                .put("channelSubscriberCount", txt("1,382 subscribers")).put("action", new JSONObject()
+                        .put("browseEndpoint", new JSONObject().put("browseId", "UCcreator")));
+        entries = new JSONArray()
+                .put(entry(new JSONObject().put("playlistInfoCardContentRenderer", playlist), omittedIcon))
+                .put(entry(new JSONObject().put("channelInfoCardContentRenderer", channel), omittedIcon));
+        result = InfoCards.fromPlayer(player(entries));
+        collection = AndroidPlayerProto.Root.InfoCards.parseFrom(result.toByteArray()).getCollection();
+        check(collection.getCardCount() == 2, "non-video creator cards enable native collection");
+        card = collection.getCard(0).getCard();
+        check(card.getContent().getPlaylist().getTitle().getSimpleText().equals("Creator playlist"),
+                "playlist title");
+        wire = new ProtoReader(card.toByteArray(), 0, card.toByteArray().length);
+        action = field(field(field(wire, 2), 70870226), 8);
+        action = field(action, 48687757);
+        check(action.readTag() == 10 && action.readString().equals("abcdefghijk")
+                && action.readTag() == 18 && action.readString().equals("PLcreator"),
+                "native playlist watch action");
+        card = collection.getCard(1).getCard();
+        check(card.getContent().getChannel().getSubscribers().getSimpleText().equals("1,382 subscribers"),
+                "channel subscriber text");
+        wire = new ProtoReader(card.toByteArray(), 0, card.toByteArray().length);
+        action = field(field(field(wire, 2), 62053166), 16);
+        action = field(action, 48687626);
+        check(action.readTag() == 18 && action.readString().equals("UCcreator"), "native channel action");
     }
 }
 """

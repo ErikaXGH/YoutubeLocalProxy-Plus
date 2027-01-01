@@ -39,6 +39,11 @@ class StoryboardLookupCheck {
             return value instanceof String ? (String) value : fallback;
         }
     }
+    static class JSONTokener {
+        static String input;
+        JSONTokener(String value) { input = value; }
+        Object nextValue() { return PlayerLookup.page; }
+    }
     static class InnertubeEndpoint {
         static int calls;
         static JSONObject answer, request;
@@ -56,7 +61,18 @@ class StoryboardLookupCheck {
         }
     }
     static class HttpClient {
-        static String getUrl(String url, String userAgent) { return ""; }
+        static int calls;
+        static String html = "var ytInitialPlayerResponse = {}; tail";
+        static String getUrl(String url, String userAgent) { calls++; return html; }
+        static String getUrl(String url, String userAgent, Map<String, String> headers,
+                             int connectTimeout, int readTimeout) {
+            check(headers.get("Cookie").equals("test-cookie"), "signed-in watch-page cookies");
+            check(connectTimeout == 1200 && readTimeout == 2500, "bounded card request");
+            return getUrl(url, userAgent);
+        }
+    }
+    static class YouTubeAuth {
+        static String cookieHeader() { return "test-cookie"; }
     }
     static class YoutubeiResponses {
         static class PlayerInfo {
@@ -73,12 +89,13 @@ class StoryboardLookupCheck {
             return loader.load();
         }
         static JSONObject page;
-        static JSONObject watchPagePlayer(String html) { return page; }
 """ + "\n".join(extract(lookup, signature) for signature in (
     "    static String storyboardSpec(JSONObject player) {",
     "    static String fetchStoryboardSpec(String videoId, Config config) throws Exception {",
     "    static JSONObject fetchInfoCardPlayer(String videoId, Config config) throws Exception {",
     "    private static boolean playable(JSONObject player) {",
+    "    static JSONObject fetchCreatorCards(String videoId, Config config) throws Exception {",
+    "    static JSONObject watchPagePlayer(String html) throws Exception {",
 )) + """
     }
     static class InfoCards {
@@ -99,6 +116,16 @@ class StoryboardLookupCheck {
                 new JSONObject().put("spec", spec)));
     }
     public static void main(String[] args) throws Exception {
+        PlayerLookup.page = new JSONObject();
+        check(PlayerLookup.watchPagePlayer("no player") == null, "missing player assignment");
+        for (String assignment : new String[] {
+                "var ytInitialPlayerResponse = ", "ytInitialPlayerResponse=",
+                "window['ytInitialPlayerResponse'] = ", "window[\\\"ytInitialPlayerResponse\\\"]=\\n"
+        }) {
+            check(PlayerLookup.watchPagePlayer(assignment + "{\\\"cards\\\":{}}; tail") == PlayerLookup.page,
+                    "watch page assignment spelling");
+            check(JSONTokener.input.equals("{\\\"cards\\\":{}}; tail"), "JSON starts at response object");
+        }
         InnertubeEndpoint.answer = new JSONObject();
         PlayerLookup.page = new JSONObject().put("playabilityStatus", playableStatus());
         check(PlayerLookup.fetchInfoCardPlayer("video", new Config()) == PlayerLookup.page,
@@ -137,19 +164,35 @@ class StoryboardLookupCheck {
                 .put("playabilityStatus", playableStatus());
         int calls = InnertubeEndpoint.calls;
         info = new YoutubeiResponses.PlayerInfo();
-        populateInfoCards(info, primary, "video", config, 14, true, false);
+        populateInfoCards(info, primary, "video", config, 14, true);
         check(info.infoCards == fallbackCard && InnertubeEndpoint.calls == calls + 1,
                 "fallback even when playback response has unrelated cards");
         calls = InnertubeEndpoint.calls;
         info = new YoutubeiResponses.PlayerInfo();
-        populateInfoCards(info, InnertubeEndpoint.answer, "video", config, 14, true, false);
+        populateInfoCards(info, InnertubeEndpoint.answer, "video", config, 14, true);
         check(info.infoCards == fallbackCard && InnertubeEndpoint.calls == calls, "use playback card");
         info = new YoutubeiResponses.PlayerInfo();
-        populateInfoCards(info, primary, "video", config, 12, true, false);
-        populateInfoCards(info, primary, "video", config, 14, false, false);
-        populateInfoCards(info, primary, "video", config, 14, true, true);
+        populateInfoCards(info, primary, "video", config, 12, true);
+        populateInfoCards(info, primary, "video", config, 14, false);
         check(info.infoCards == null && InnertubeEndpoint.calls == calls,
-                "no lookup for unsupported, unplayable or failed watch requests");
+                "no lookup for unsupported or unplayable requests");
+        InnertubeEndpoint.answer = response(spec);
+        PlayerLookup.page = new JSONObject().put("videoCard", fallbackCard)
+                .put("playabilityStatus", playableStatus());
+        int pageCalls = HttpClient.calls;
+        info = new YoutubeiResponses.PlayerInfo();
+        populateInfoCards(info, primary, "video", config, 14, true);
+        check(info.infoCards == fallbackCard && HttpClient.calls == pageCalls + 1,
+                "successful metadata without cards still reads the watch page");
+        InnertubeEndpoint.fail = true;
+        info = new YoutubeiResponses.PlayerInfo();
+        check(populateStoryboard(info, empty, "video", config, 14, true), "preview lookup failed");
+        populateInfoCards(info, primary, "video", config, 14, true);
+        check(info.infoCards == fallbackCard, "preview failure must not suppress creator cards");
+        PlayerLookup.page = null;
+        info = new YoutubeiResponses.PlayerInfo();
+        populateInfoCards(info, primary, "video", config, 14, true);
+        check(info.infoCards == null, "missing watch response leaves cards unavailable");
     }
 }
 """

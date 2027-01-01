@@ -277,12 +277,37 @@ public class PlayerLookup {
         return status != null && "OK".equals(status.optString("status", ""));
     }
 
+    static JSONObject fetchCreatorCards(String videoId, Config config) throws Exception {
+        try {
+            JSONObject player = fetchInfoCardPlayer(videoId, config);
+            if (InfoCards.fromPlayer(player) != null) return player;
+        } catch (Exception e) {
+            android.util.Log.w("PlayerLookup", "Creator card metadata lookup failed for " + videoId + ": " + e);
+        }
+        return cachedPlayer("cards:" + videoId + ":" + InnertubeEndpoint.hl(config) + ":"
+                + config.getString("gl", "PL"), new PlayerLoader() {
+            @Override
+            public JSONObject load() throws Exception {
+                Map<String, String> headers = new HashMap<String, String>();
+                String cookie = YouTubeAuth.cookieHeader();
+                if (!cookie.isEmpty()) headers.put("Cookie", cookie);
+                JSONObject page = watchPagePlayer(HttpClient.getUrl(
+                        "https://www.youtube.com/watch?v=" + URLEncoder.encode(videoId, "UTF-8"),
+                        InnertubeEndpoint.DEFAULT_WEB_USER_AGENT, headers, 1200, 2500));
+                if (page == null) throw new java.io.IOException("Watch page has no player response");
+                return page;
+            }
+        });
+    }
+
     /** The player answer a watch page carries inside its HTML, or null. */
     static JSONObject watchPagePlayer(String html) throws Exception {
-        String marker = "ytInitialPlayerResponse = {";
-        int start = html.indexOf(marker);
-        if (start < 0) return null;
-        return (JSONObject) new JSONTokener(html.substring(start + marker.length() - 1)).nextValue();
+        java.util.regex.Matcher assignment = java.util.regex.Pattern.compile(
+                "(?:\\bytInitialPlayerResponse\\s*|window\\s*\\[\\s*[\"']ytInitialPlayerResponse[\"']\\s*\\]\\s*)=\\s*(\\{)")
+                .matcher(html);
+        if (!assignment.find()) return null;
+        Object value = new JSONTokener(html.substring(assignment.start(1))).nextValue();
+        return value instanceof JSONObject ? (JSONObject) value : null;
     }
 
     private static final long METADATA_MAX_AGE_MS = 24L * 60 * 60 * 1000;

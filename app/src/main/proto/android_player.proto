@@ -203,6 +203,21 @@ message root {
                             textRuns length = 17;
                         }
                         videoCard video = 71247332;
+                        message playlistCard {
+                            videoCard.thumbnailList thumbnail = 3;
+                            textRuns title = 4;
+                            textRuns channel = 5;
+                            textRuns videoCount = 6;
+                            bytes endpoint = 8;
+                        }
+                        playlistCard playlist = 70870226;
+                        message channelCard {
+                            videoCard.thumbnailList thumbnail = 1;
+                            textRuns title = 2;
+                            textRuns subscribers = 9;
+                            bytes endpoint = 16;
+                        }
+                        channelCard channel = 62053166;
                     }
                     content content = 2;
                     message cueRange {
@@ -216,6 +231,7 @@ message root {
             }
             repeated cardContainer card = 1;
             textRuns header = 13;
+            optional int64 iconDisplayTime = 19;
         }
         collection collection = 61737181;
     }
