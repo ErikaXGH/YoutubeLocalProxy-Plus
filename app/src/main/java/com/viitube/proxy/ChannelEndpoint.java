@@ -83,7 +83,7 @@ public class ChannelEndpoint implements Endpoint {
         if ("channel".equals(mode)) {
             // Profiles are requested often (search results, video pages) and change slowly;
             // the browse response behind them is large, so the finished entry is cached.
-            java.io.File cache = HttpClient.cacheFile(context.getCacheDir(), "channel_entry_v4",
+            java.io.File cache = HttpClient.cacheFile(context.getCacheDir(), "channel_entry_v5",
                     channelId + "_" + host(session));
             // Six hours: the 4.x/5.x guides ask for the profile of every subscription at start.
             if (HttpClient.isFresh(cache, 6L * 60 * 60 * 1000)) return response(HttpClient.readFile(cache));

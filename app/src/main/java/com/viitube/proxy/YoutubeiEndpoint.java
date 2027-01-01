@@ -1763,7 +1763,7 @@ public class YoutubeiEndpoint implements Endpoint {
         boolean withCommunity = clientMajorVersion >= YoutubeiResponses.COMMUNITY_TAB_VERSION;
         AccountActions.refreshSubscriptions(config);
         boolean own = YouTubeAuth.signedIn() && channelId.equals(ownChannel(config));
-        String key = "channel5_" + channelId + (withCommunity ? "_c" : "")
+        String key = "channel6_" + channelId + (withCommunity ? "_c" : "")
                 + (YoutubeiResponses.isClient143853() ? "_bell1_featured2_poststyle1_poll2_video2_detail"
                 : YoutubeiResponses.supportsNativeCommunityPosts() ? "_post15_poll2_video2" : "")
                 + (sort >= 0 ? "_sort" + sort : "")
@@ -1936,7 +1936,7 @@ public class YoutubeiEndpoint implements Endpoint {
                 + (plusComments ? "_plus" : "")
                 + (version >= 14 ? "_v14" : "")
                 + (YoutubeiResponses.isClient143853()
-                        ? "_comments19v14_chips2_category1_music2_hashtag3_bell1_autonav2_engagement2_" + Integer.toHexString(YoutubeiResponses.tr("Related").hashCode()) : "")
+                        ? "_comments19v14_chips2_category1_music3_hashtag3_bell1_autonav2_engagement2_" + Integer.toHexString(YoutubeiResponses.tr("Related").hashCode()) : "")
                 + (playlistId.isEmpty() ? "" : "_" + playlistId + "_" + playlistIndex);
         // The subscribe button shows the account's real state, so the answer is per version of it.
         AccountActions.refreshSubscriptions(config);

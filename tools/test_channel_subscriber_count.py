@@ -49,11 +49,17 @@ class ChannelSubscriberCountCheck {
         header("1 382 subscribers", "1,382 subscribers");
         header("1 subscriber", "1 subscriber");
         header("0 subscribers", "0 subscribers");
-        header("1.38K subscribers", "1.38K subscribers");
-        header("1K subscribers", "1K subscribers");
+        header("1.38K subscribers", "1,380 subscribers");
+        header("1K subscribers", "1,000 subscribers");
+        header("1.23M subscribers", "1,230,000 subscribers");
+        header("2B subscribers", "2,000,000,000 subscribers");
+        header("1,38 tys. subskrybentów", "1,380 subscribers");
+        header("1.2 mln subskrybentów", "1,200,000 subscribers");
+        header("1 382 subskrybentów", "1,382 subscribers");
         header("", "");
         header("Subscribers hidden", "Subscribers hidden");
         check(SubscriberCount.exact("9,223,372,036,854,775,808") == -1, "overflow");
+        check(SubscriberCount.displayed("999999999999999B subscribers") == -1, "abbreviated overflow");
         check(SubscriberCount.preferExact("1.38K subscribers", "1,382 subscribers")
                 .equals("1,382 subscribers"), "prefer exact About count");
         check(SubscriberCount.preferExact("1,382 subscribers", "1.38K subscribers")

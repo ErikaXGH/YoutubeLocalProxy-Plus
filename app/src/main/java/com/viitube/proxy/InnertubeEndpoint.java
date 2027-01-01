@@ -1094,6 +1094,12 @@ public class InnertubeEndpoint implements Endpoint {
             for (int i = 0; carousels != null && i < carousels.length(); i++) {
                 JSONObject carousel = carousels.optJSONObject(i);
                 JSONObject lockup = carousel == null ? null : carousel.optJSONObject("carouselLockupRenderer");
+                JSONObject videoLockup = lockup == null ? null : lockup.optJSONObject("videoLockup");
+                JSONObject musicVideo = videoLockup == null
+                        ? null : videoLockup.optJSONObject("compactVideoRenderer");
+                String song = runs(musicVideo == null ? null : musicVideo.optJSONObject("title"));
+                addMusicMetadataRow(rows, "Song", song, true);
+                boolean hasSong = !song.isEmpty();
                 JSONArray infoRows = lockup == null ? null : lockup.optJSONArray("infoRows");
                 for (int j = 0; infoRows != null && j < infoRows.length(); j++) {
                     JSONObject entry = infoRows.optJSONObject(j);
@@ -1101,7 +1107,20 @@ public class InnertubeEndpoint implements Endpoint {
                     if (info == null) continue;
                     String value = runs(info.optJSONObject("expandedMetadata"));
                     if (value.isEmpty()) value = runs(info.optJSONObject("defaultMetadata"));
-                    addMusicMetadataRow(rows, runs(info.optJSONObject("title")), value, true);
+                    String label = runs(info.optJSONObject("title"));
+                    String stateKey = info.optString("infoRowExpandStatusKey", "");
+                    if (stateKey.contains("structured-description-music-section-artists-row-state-id")) {
+                        label = "Artist";
+                    } else if (stateKey.contains("structured-description-music-section-licenses-row-state-id")) {
+                        label = "Licensed to YouTube by";
+                    } else if (label.isEmpty() && stateKey.isEmpty()) {
+                        label = hasSong ? "Album" : "Song";
+                    }
+                    if ("Song".equalsIgnoreCase(label) && !value.isEmpty()) {
+                        hasSong = true;
+                        if (value.equals(song)) continue;
+                    }
+                    addMusicMetadataRow(rows, label, value, true);
                 }
             }
         }
@@ -1143,7 +1162,8 @@ public class InnertubeEndpoint implements Endpoint {
         String normalized = label.toUpperCase(Locale.US);
         if ("SONG".equals(normalized) || "UTW\u00d3R".equals(normalized)) label = "Song";
         else if ("MUSIC".equals(normalized) || "MUZYKA".equals(normalized)) label = "Music";
-        else if ("ARTIST".equals(normalized) || "WYKONAWCA".equals(normalized)) label = "Artist";
+        else if ("ARTIST".equals(normalized) || "ARTISTS".equals(normalized)
+                || "WYKONAWCA".equals(normalized)) label = "Artist";
         else if ("ALBUM".equals(normalized)) label = "Album";
         else if ("WRITERS".equals(normalized) || "AUTORZY".equals(normalized)) label = "Writers";
         else if (normalized.startsWith("LICENSED") || normalized.startsWith("LICENCJA"))

@@ -39,6 +39,10 @@ class WatchMusicCheck {
             .put("carouselLockups", new JSONArray().put(new JSONObject()
                 .put("carouselLockupRenderer", new JSONObject().put("infoRows", rows)))));
     }
+    static JSONObject stateRow(String key, String value) {
+        return new JSONObject().put("infoRowRenderer", new JSONObject()
+            .put("defaultMetadata", txt(value)).put("infoRowExpandStatusKey", key));
+    }
     static JSONObject legacy(String title, String... values) {
         JSONArray contents = new JSONArray();
         for (String value : values) contents.put(txt(value));
@@ -56,6 +60,26 @@ class WatchMusicCheck {
         check(rows.size() == 3, "empty values skipped");
         check(rows.get(0)[1].equals("Full song title"), "expanded metadata preferred");
         check(rows.get(1)[1].equals("Artist"), "values trimmed");
+        JSONObject unlabeled = section(new JSONArray()
+            .put(stateRow("structured-description-music-section-artists-row-state-id-0", "Artist"))
+            .put(stateRow("structured-description-music-section-licenses-row-state-id-0", "Publisher")));
+        JSONObject lockup = unlabeled.optJSONObject("videoDescriptionMusicSectionRenderer")
+            .optJSONArray("carouselLockups").optJSONObject(0).optJSONObject("carouselLockupRenderer");
+        lockup.put("videoLockup", new JSONObject().put("compactVideoRenderer",
+            new JSONObject().put("title", txt("Song from video lockup"))));
+        rows = musicMetadataRows(unlabeled);
+        check(rows.size() == 3 && rows.get(0)[0].equals("Song")
+            && rows.get(0)[1].equals("Song from video lockup")
+            && rows.get(1)[0].equals("Artist")
+            && rows.get(2)[0].equals("Licensed to YouTube by"),
+            "modern title-less credits are not discarded");
+        JSONObject unlabeledSong = section(new JSONArray()
+            .put(info("", "Song in metadata", ""))
+            .put(stateRow("structured-description-music-section-artists-row-state-id-0", "Artist"))
+            .put(info("", "Album", "")));
+        rows = musicMetadataRows(unlabeledSong);
+        check(rows.size() == 3 && rows.get(0)[0].equals("Song") && rows.get(2)[0].equals("Album"),
+            "song and album metadata without text labels");
         JSONObject second = section(new JSONArray().put(info("Song", "Second song", ""))
             .put(info("Artist", "Artist", "")));
         JSONObject combined = new JSONObject().put("panels", new JSONArray().put(modern).put(second));

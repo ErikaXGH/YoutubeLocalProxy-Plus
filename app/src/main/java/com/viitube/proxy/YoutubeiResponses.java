@@ -2493,7 +2493,7 @@ final class YoutubeiResponses {
 
     static String channelSubscriberText(String subscribers) {
         if (subscribers == null || subscribers.trim().isEmpty()) return "";
-        long count = SubscriberCount.exact(subscribers);
+        long count = SubscriberCount.displayed(subscribers);
         return count >= 0 ? fullCount(count, "subscriber", "subscribers") : subscribers.trim();
     }
 
