@@ -14,6 +14,7 @@ import java.util.*;
 public class JSONObject {
     final Map<String, Object> values = new HashMap<String, Object>();
     public JSONObject put(String name, Object value) { values.put(name, value); return this; }
+    @Override public String toString() { return values.toString(); }
     public JSONObject optJSONObject(String name) {
         Object v = values.get(name); return v instanceof JSONObject ? (JSONObject) v : null;
     }
@@ -86,6 +87,7 @@ class InfoCardsCheck {
                         .put(new JSONObject().put("text", "Video "))
                         .put(new JSONObject().put("text", "title"))))
                 .put("channelName", txt("Channel"))
+                .put("lengthString", txt("0:14"))
                 .put("videoThumbnail", new JSONObject().put("thumbnails",
                         new JSONArray().put(new JSONObject().put("url", "https://example.test/image")
                                 .put("width", 320).put("height", 180))));
@@ -106,6 +108,10 @@ class InfoCardsCheck {
         check(card.getContent().getVideo().getTitle().getSimpleText().equals("Video title"), "title");
         ProtoReader action = field(new ProtoReader(card.getContent().getVideo().toByteArray(), 0,
                 card.getContent().getVideo().toByteArray().length), 9);
+        byte[] video143853 = card.getContent().getVideo().toByteArray();
+        // Slots of the app's card layout: 5 duration badge, 6 title.
+        check(text(video143853, 5).equals("0:14") && text(video143853, 6).equals("Video title"),
+                "native video card slots");
         action = field(action, 48687757);
         check(action.readTag() == 10 && action.readString().equals("abcdefghijk"), "native watch action");
         check(card.getContent().getVideo().getThumbnail().getThumbnail(0).getWidth() == 320, "thumbnail");
@@ -203,6 +209,28 @@ class InfoCardsCheck {
         check(card.getContent().getChannel().getTitle().getSimpleText().equals("Own")
                 && card.getTeaser().getTeaser().getMessage().getSimpleText().equals("Watch this")
                 && card.getCueCount() == 1, "teaser kept without watch-next");
+
+        JSONObject notice = new JSONObject().put("cardRenderer", new JSONObject()
+                .put("teaser", new JSONObject().put("simpleCardTeaserRenderer",
+                        new JSONObject().put("message", txt("View corrections"))))
+                .put("cueRanges", new JSONArray().put(cue("0", "6000", "5000"))));
+        JSONObject noticeOnly = player(new JSONArray().put(notice));
+        check(!InfoCards.hasCards(noticeOnly) && InfoCards.needsContent(noticeOnly),
+                "a correction notice alone is not a creator card");
+        check(InfoCards.fromPlayer(noticeOnly, null) == null, "no card for a correction notice");
+        card = InfoCards.fromPlayer(noticeOnly, next).getCollection().getCard(0).getCard();
+        check(card.getCueCount() == 0 && card.getTeaser().getTeaser().getMessage().getSimpleText()
+                .equals("Suggested: Next video"), "listed card without the notice's timing");
+        collection = InfoCards.fromPlayer(player(new JSONArray().put(notice).put(bare)), next)
+                .getCollection();
+        check(collection.getCardCount() == 1 && collection.getCard(0).getCard().getContent().getVideo()
+                .getTitle().getSimpleText().equals("Next video"), "notice does not take a card's content");
+    }
+
+    static String text(byte[] message, int number) throws Exception {
+        AndroidPlayerProto.TextRuns value = new AndroidPlayerProto.TextRuns();
+        value.mergeFrom(field(new ProtoReader(message, 0, message.length), number));
+        return value.getSimpleText();
     }
 
     static JSONObject compact(String kind, JSONObject lockup) {

@@ -196,18 +196,18 @@ message root {
                                 repeated thumbnail thumbnail = 1;
                             }
                             thumbnailList thumbnail = 3;
-                            textRuns title = 5;
-                            textRuns channel = 6;
-                            textRuns views = 7;
+                            textRuns length = 5;
+                            textRuns title = 6;
+                            textRuns channel = 7;
+                            textRuns views = 8;
                             bytes endpoint = 9;
-                            textRuns length = 17;
                         }
                         videoCard video = 71247332;
                         message playlistCard {
                             videoCard.thumbnailList thumbnail = 3;
-                            textRuns title = 4;
-                            textRuns channel = 5;
-                            textRuns videoCount = 6;
+                            textRuns title = 5;
+                            textRuns channel = 6;
+                            textRuns videoCount = 7;
                             bytes endpoint = 8;
                         }
                         playlistCard playlist = 70870226;

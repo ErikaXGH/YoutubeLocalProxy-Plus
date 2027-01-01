@@ -1813,11 +1813,11 @@ public final class AndroidPlayerProto {
                                 @Override
                                 public void writeTo(ProtoWriter writer) {
                                     if (mThumbnail != null) writer.writeMessage(3, mThumbnail);
-                                    if (mTitle != null) writer.writeMessage(5, mTitle);
-                                    if (mChannel != null) writer.writeMessage(6, mChannel);
-                                    if (mViews != null) writer.writeMessage(7, mViews);
+                                    if (mLength != null) writer.writeMessage(5, mLength);
+                                    if (mTitle != null) writer.writeMessage(6, mTitle);
+                                    if (mChannel != null) writer.writeMessage(7, mChannel);
+                                    if (mViews != null) writer.writeMessage(8, mViews);
                                     if (mEndpoint.length > 0) writer.writeBytes(9, mEndpoint);
-                                    if (mLength != null) writer.writeMessage(17, mLength);
                                 }
 
                                 @Override
@@ -1832,15 +1832,20 @@ public final class AndroidPlayerProto {
                                                 break;
                                             case 5:
                                                 if ((tag & 7) != 2) { reader.skip(tag); break; }
+                                                if (mLength == null) mLength = new AndroidPlayerProto.TextRuns();
+                                                mLength.mergeFrom(reader.readMessage());
+                                                break;
+                                            case 6:
+                                                if ((tag & 7) != 2) { reader.skip(tag); break; }
                                                 if (mTitle == null) mTitle = new AndroidPlayerProto.TextRuns();
                                                 mTitle.mergeFrom(reader.readMessage());
                                                 break;
-                                            case 6:
+                                            case 7:
                                                 if ((tag & 7) != 2) { reader.skip(tag); break; }
                                                 if (mChannel == null) mChannel = new AndroidPlayerProto.TextRuns();
                                                 mChannel.mergeFrom(reader.readMessage());
                                                 break;
-                                            case 7:
+                                            case 8:
                                                 if ((tag & 7) != 2) { reader.skip(tag); break; }
                                                 if (mViews == null) mViews = new AndroidPlayerProto.TextRuns();
                                                 mViews.mergeFrom(reader.readMessage());
@@ -1848,11 +1853,6 @@ public final class AndroidPlayerProto {
                                             case 9:
                                                 if ((tag & 7) != 2) { reader.skip(tag); break; }
                                                 mEndpoint = reader.readBytes();
-                                                break;
-                                            case 17:
-                                                if ((tag & 7) != 2) { reader.skip(tag); break; }
-                                                if (mLength == null) mLength = new AndroidPlayerProto.TextRuns();
-                                                mLength.mergeFrom(reader.readMessage());
                                                 break;
                                             default:
                                                 reader.skip(tag);
@@ -1892,9 +1892,9 @@ public final class AndroidPlayerProto {
                                 @Override
                                 public void writeTo(ProtoWriter writer) {
                                     if (mThumbnail != null) writer.writeMessage(3, mThumbnail);
-                                    if (mTitle != null) writer.writeMessage(4, mTitle);
-                                    if (mChannel != null) writer.writeMessage(5, mChannel);
-                                    if (mVideoCount != null) writer.writeMessage(6, mVideoCount);
+                                    if (mTitle != null) writer.writeMessage(5, mTitle);
+                                    if (mChannel != null) writer.writeMessage(6, mChannel);
+                                    if (mVideoCount != null) writer.writeMessage(7, mVideoCount);
                                     if (mEndpoint.length > 0) writer.writeBytes(8, mEndpoint);
                                 }
 
@@ -1908,17 +1908,17 @@ public final class AndroidPlayerProto {
                                                 if (mThumbnail == null) mThumbnail = new AndroidPlayerProto.Root.InfoCards.Collection.CardContainer.Card.Content.VideoCard.ThumbnailList();
                                                 mThumbnail.mergeFrom(reader.readMessage());
                                                 break;
-                                            case 4:
+                                            case 5:
                                                 if ((tag & 7) != 2) { reader.skip(tag); break; }
                                                 if (mTitle == null) mTitle = new AndroidPlayerProto.TextRuns();
                                                 mTitle.mergeFrom(reader.readMessage());
                                                 break;
-                                            case 5:
+                                            case 6:
                                                 if ((tag & 7) != 2) { reader.skip(tag); break; }
                                                 if (mChannel == null) mChannel = new AndroidPlayerProto.TextRuns();
                                                 mChannel.mergeFrom(reader.readMessage());
                                                 break;
-                                            case 6:
+                                            case 7:
                                                 if ((tag & 7) != 2) { reader.skip(tag); break; }
                                                 if (mVideoCount == null) mVideoCount = new AndroidPlayerProto.TextRuns();
                                                 mVideoCount.mergeFrom(reader.readMessage());

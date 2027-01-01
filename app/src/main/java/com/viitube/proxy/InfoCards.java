@@ -18,17 +18,22 @@ final class InfoCards {
         return cards == null ? null : cards.optJSONObject("cardCollectionRenderer");
     }
 
+    /** Whether the answer has a creator card; a correction notice alone does not count. */
     static boolean hasCards(JSONObject player) {
         JSONObject renderer = collection(player);
         JSONArray entries = renderer == null ? null : renderer.optJSONArray("cards");
-        return entries != null && entries.length() > 0;
+        for (int i = 0; entries != null && i < entries.length(); i++) {
+            JSONObject card = child(entries.optJSONObject(i), "cardRenderer");
+            if (card != null && !corrections(card)) return true;
+        }
+        return false;
     }
 
     /** Whether any card arrived as teaser and timing only, leaving its content to the watch-next answer. */
     static boolean needsContent(JSONObject player) {
-        if (!hasCards(player)) return false;
-        JSONArray entries = collection(player).optJSONArray("cards");
-        for (int i = 0; i < entries.length(); i++) {
+        JSONObject renderer = collection(player);
+        JSONArray entries = renderer == null ? null : renderer.optJSONArray("cards");
+        for (int i = 0; entries != null && i < entries.length(); i++) {
             JSONObject card = child(entries.optJSONObject(i), "cardRenderer");
             if (card != null && card.optJSONObject("content") == null) return true;
         }
@@ -45,13 +50,6 @@ final class InfoCards {
         if (entries == null) return null;
         JSONObject section = descriptionSection(next);
         JSONArray described = section == null ? null : section.optJSONArray("infocards");
-        int contentCards = 0;
-        for (int i = 0; i < entries.length(); i++) {
-            JSONObject card = child(entries.optJSONObject(i), "cardRenderer");
-            if (card != null && !corrections(card)) contentCards++;
-        }
-        // Correction notices have a teaser but no entry in the description's list of cards.
-        boolean skipCorrections = described != null && described.length() == contentCards;
         int nextDescribed = 0;
 
         Collection collection = new Collection();
@@ -62,7 +60,8 @@ final class InfoCards {
         for (int i = 0; i < entries.length(); i++) {
             JSONObject wrapper = entries.optJSONObject(i);
             JSONObject card = wrapper == null ? null : wrapper.optJSONObject("cardRenderer");
-            if (card == null) continue;
+            // The app has no corrections panel, and the notice is not one of the creator's cards.
+            if (card == null || corrections(card)) continue;
             JSONObject teaser = card.optJSONObject("teaser");
             JSONObject teaserRenderer = teaser == null ? null : teaser.optJSONObject("simpleCardTeaserRenderer");
             String message = teaserRenderer == null ? "" : text(teaserRenderer.optJSONObject("message"));
@@ -72,15 +71,12 @@ final class InfoCards {
             if (card.optJSONObject("content") != null) {
                 item = legacy(card.optJSONObject("content"));
             } else {
-                boolean correction = corrections(card);
                 item = null;
-                if (!(correction && skipCorrections)) {
-                    int index = skipCorrections ? nextDescribed++ : i;
-                    if (described != null && index < described.length()) {
-                        item = described(child(described.optJSONObject(index), "compactInfocardRenderer"));
-                    }
-                    if (item == null && !correction) item = ownChannel(player, section, message);
+                int index = nextDescribed++;
+                if (described != null && index < described.length()) {
+                    item = described(child(described.optJSONObject(index), "compactInfocardRenderer"));
                 }
+                if (item == null) item = ownChannel(player, section, message);
             }
             if (item == null) continue;
             Card.Content nativeContent = item.content();
@@ -101,6 +97,17 @@ final class InfoCards {
                 }
             }
             collection.addCard(new CardContainer().setCard(nativeCard));
+        }
+        // No timing is known for cards only the description lists, so they get no timed teaser.
+        if (!hasCards(player)) {
+            for (int i = 0; described != null && i < described.length(); i++) {
+                Item item = described(child(described.optJSONObject(i), "compactInfocardRenderer"));
+                if (item == null) continue;
+                collection.addCard(new CardContainer().setCard(new Card()
+                        .setTeaser(new Card.TeaserContainer().setTeaser(new Card.TeaserContainer
+                                .TeaserRenderer().setMessage(formatted("Suggested: " + item.title))))
+                        .setContent(item.content())));
+            }
         }
         return collection.getCardCount() == 0 ? null
                 : new AndroidPlayerProto.Root.InfoCards().setCollection(collection);
@@ -261,9 +268,10 @@ final class InfoCards {
     }
 
     private static boolean corrections(JSONObject card) {
-        JSONObject tap = child(child(child(card, "teaser"), "simpleCardTeaserRenderer"), "onTapCommand");
-        JSONObject panel = child(tap, "changeEngagementPanelVisibilityAction");
-        return panel != null && "engagement-panel-error-corrections".equals(panel.optString("targetId", ""));
+        JSONObject teaser = child(child(card, "teaser"), "simpleCardTeaserRenderer");
+        // The command opening the corrections panel is nested differently between answers.
+        return card.toString().contains("engagement-panel-error-corrections")
+                || teaser != null && "View corrections".equalsIgnoreCase(text(teaser.optJSONObject("message")));
     }
 
     private static JSONObject child(JSONObject object, String name) {
