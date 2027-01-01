@@ -82,11 +82,25 @@ class OverlayCheck {
                 obj("featuredChannel", obj("watermark", images()).put("endTimeMs", "60000")))));
         byte[] data = CreatorOverlays.fromPlayer(player);
         field(find(data, 13), 49483894, 2, 6, 1);
+        ProtoReader thumbnail = field(find(data, 13), 49483894, 2, 6, 1);
+        int width = 0, height = 0;
+        while (thumbnail.hasMore()) {
+            int tag = thumbnail.readTag();
+            if ((tag >>> 3) == 2) width = thumbnail.readInt32();
+            else if ((tag >>> 3) == 3) height = thumbnail.readInt32();
+            else thumbnail.skip(tag);
+        }
+        check(width == 10 && height == 40, "watermark without height remains visible");
+        JSONObject watermarkPlayer = player;
 
         player = obj("endscreen", obj("endscreenRenderer", obj("elements", new JSONArray()
                 .put(element("WEBSITE", obj("urlEndpoint", new JSONObject())))
                 .put(element("VIDEO", obj("watchEndpoint", obj("videoId", "abcdefghijk")))))));
         data = CreatorOverlays.fromPlayer(player);
+        check(!CreatorOverlays.present(player), "end screen alone does not suppress watermark lookup");
+        byte[] combined = CreatorOverlays.fromPlayer(player, watermarkPlayer);
+        field(find(combined, 13), 49483894, 2, 6, 1);
+        field(find(combined, 32), 106301526, 1, 105860658);
         ProtoReader item = field(find(data, 32), 106301526, 1, 105860658);
         int style = 0;
         String video = "";
@@ -100,7 +114,17 @@ class OverlayCheck {
         ProtoReader channel = field(find(CreatorOverlays.fromPlayer(obj("endscreen",
                 obj("endscreenRenderer", obj("elements", new JSONArray().put(element("CHANNEL",
                         obj("browseEndpoint", obj("browseId", "UCabc")))))))), 32), 106301526, 1, 105860658);
-        field(channel, 16, 48687626, 2);
+        ProtoReader label = field(channel, 15, 1);
+        check(label.readTag() == 10 && label.readString().equals("View channel"),
+                "native popup channel button has a label");
+        ProtoReader subscribe = field(channel, 20, 55419609);
+        String channelId = "";
+        while (subscribe.hasMore()) {
+            int tag = subscribe.readTag();
+            if ((tag >>> 3) == 7) channelId = subscribe.readString();
+            else subscribe.skip(tag);
+        }
+        check(channelId.equals("UCabc"), "popup subscription uses the featured channel");
 
         byte[] tab = new AndroidGuideProto.PivotBarItem.PivotBarItemRenderer().setNewContentIndicator(
                 new AndroidGuideProto.PivotBarItem.PivotBarItemRenderer.NewContent().setState(1)).toByteArray();
@@ -114,8 +138,14 @@ with tempfile.TemporaryDirectory() as temp:
     (directory / "JSONObject.java").write_text(object_stub)
     (directory / "JSONArray.java").write_text(array_stub)
     (directory / "OverlayCheck.java").write_text(test)
+    (directory / "YoutubeiResponses.java").write_text(
+        "package com.viitube.proxy; import com.viitube.proxy.proto.AndroidFullNextProto; "
+        "class YoutubeiResponses { static AndroidFullNextProto.AuthorRendererData.SubscribeButtonData.SubContents "
+        "nextSubscribeButton(String id,String count) { return new "
+        "AndroidFullNextProto.AuthorRendererData.SubscribeButtonData.SubContents().setChannelId(id); } }")
     subprocess.run(["javac", "-d", str(directory), *(str(p) for p in (src / "proto").glob("*.java")),
-                    str(src / "CreatorOverlays.java"), str(directory / "JSONObject.java"),
+                    str(src / "CreatorOverlays.java"), str(directory / "YoutubeiResponses.java"),
+                    str(directory / "JSONObject.java"),
                     str(directory / "JSONArray.java"), str(directory / "OverlayCheck.java")], check=True)
     subprocess.run(["java", "-cp", str(directory), "com.viitube.proxy.OverlayCheck"], check=True)
 print("Creator overlay checks passed")

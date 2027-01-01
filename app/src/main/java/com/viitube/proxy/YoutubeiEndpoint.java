@@ -2688,10 +2688,11 @@ public class YoutubeiEndpoint implements Endpoint {
                                                 boolean playable, boolean watchLookupFailed) {
         if (version != 14 || !playable) return;
         try {
-            JSONObject source = CreatorOverlays.present(player) || watchLookupFailed
+            JSONObject fallback = CreatorOverlays.present(player) || watchLookupFailed
                     ? player : PlayerLookup.fetchInfoCardPlayer(videoId, config);
-            info.creatorOverlays = CreatorOverlays.fromPlayer(source);
+            info.creatorOverlays = CreatorOverlays.fromPlayer(player, fallback);
         } catch (Exception e) {
+            info.creatorOverlays = CreatorOverlays.fromPlayer(player);
             android.util.Log.w(TAG, "End screen lookup failed for " + videoId + ": " + e);
         }
     }

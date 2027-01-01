@@ -199,6 +199,7 @@ message root {
                             textRuns title = 5;
                             textRuns channel = 6;
                             textRuns views = 7;
+                            bytes endpoint = 9;
                             textRuns length = 17;
                         }
                         videoCard video = 71247332;

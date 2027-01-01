@@ -35,7 +35,7 @@ class WatchNotificationBellCheck {
     "    static boolean isClient143853() {",
     "    private static byte[] rawField(",
     "    private static byte[] iconBytes(",
-    "    private static AndroidFullNextProto.AuthorRendererData.SubscribeButtonData.SubContents\n            nextSubscribeButton(",
+    "    static AndroidFullNextProto.AuthorRendererData.SubscribeButtonData.SubContents\n            nextSubscribeButton(",
     "    private static byte[] notificationBell(",
 )) + """
     static void check(boolean value, String message) {

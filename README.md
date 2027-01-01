@@ -538,9 +538,11 @@ VR availability still requires a gyroscope and compatible playback support. Neit
 been verified on a device. Live videos keep their existing speed behavior, and other client
 versions keep their existing settings.
 
-On versions 14 and 15, compatible video info cards are shown using the native card button and
-timed teaser when YouTube supplies card data. The cards are visual dummies: selecting a suggested
-video does not navigate. Their appearance has not been verified on a device.
+On versions 14 and 15, compatible video info cards use the native card button and animated,
+timed suggestion teaser when YouTube supplies card data. Selecting a video opens its supplied
+watch endpoint. On 14.38.53, channel end-screen popups include the native subscription control
+alongside the channel link. Watermarks are fetched separately when only end screens were returned,
+and images without dimensions receive a visible size. These changes have not been verified on a device.
 
 **Show comments** in the app puts them under the video for apps from version 12, and is on by
 default. They are fetched next to the watch page and waited for at most four seconds, so a video

@@ -16,13 +16,29 @@ final class CreatorOverlays {
     private CreatorOverlays() { }
 
     static boolean present(JSONObject player) {
-        return player.has("endscreen") || player.has("annotations");
+        return hasWatermark(player) && child(player.optJSONObject("endscreen"), "endscreenRenderer") != null;
+    }
+
+    static boolean hasWatermark(JSONObject player) {
+        JSONArray annotations = player.optJSONArray("annotations");
+        for (int i = 0; annotations != null && i < annotations.length(); i++) {
+            JSONObject channel = child(child(annotations.optJSONObject(i),
+                    "playerAnnotationsExpandedRenderer"), "featuredChannel");
+            if (thumbnails(child(channel, "watermark"), 40) != null) return true;
+        }
+        return false;
     }
 
     static byte[] fromPlayer(JSONObject player) {
+        return fromPlayer(player, player);
+    }
+
+    static byte[] fromPlayer(JSONObject player, JSONObject fallback) {
         ProtoWriter fields = new ProtoWriter();
-        writeWatermark(fields, player.optJSONArray("annotations"));
-        writeEndScreen(fields, player.optJSONObject("endscreen"));
+        writeWatermark(fields, (hasWatermark(player) ? player : fallback).optJSONArray("annotations"));
+        JSONObject endScreen = player.optJSONObject("endscreen");
+        if (child(endScreen, "endscreenRenderer") == null) endScreen = fallback.optJSONObject("endscreen");
+        writeEndScreen(fields, endScreen);
         return fields.toByteArray();
     }
 
@@ -32,7 +48,7 @@ final class CreatorOverlays {
             JSONObject annotation = annotations.optJSONObject(i);
             JSONObject renderer = child(annotation, "playerAnnotationsExpandedRenderer");
             JSONObject channel = child(renderer, "featuredChannel");
-            byte[] image = thumbnails(child(channel, "watermark"));
+            byte[] image = thumbnails(child(channel, "watermark"), 40);
             if (image == null) continue;
 
             ProtoWriter featured = new ProtoWriter();
@@ -84,7 +100,18 @@ final class CreatorOverlays {
             item.writeInt64(11, number(element, "endMs"));
             writeText(item, 12, text(child(element, "title")));
             writeText(item, 13, text(child(element, "metadata")));
+            writeText(item, 14, text(child(element, "callToAction")));
+            String dismiss = text(child(element, "dismiss"));
+            if (dismiss.isEmpty() && style == STYLE_CHANNEL) dismiss = "View channel";
+            writeText(item, 15, dismiss);
             item.writeBytes(16, endpoint);
+            if (style == STYLE_CHANNEL) {
+                JSONObject browse = child(child(element, "endpoint"), "browseEndpoint");
+                if (browse != null && !browse.optString("browseId", "").isEmpty()) {
+                    item.writeBytes(20, wrap(55419609, YoutubeiResponses.nextSubscribeButton(
+                            browse.optString("browseId", ""), text(child(element, "metadata"))).toByteArray()));
+                }
+            }
 
             // endscreen element wrapper (105860658)
             list.writeBytes(1, wrap(105860658, item.toByteArray()));
@@ -103,7 +130,7 @@ final class CreatorOverlays {
         return writer.toByteArray();
     }
 
-    private static byte[] endpoint(JSONObject endpoint) {
+    static byte[] endpoint(JSONObject endpoint) {
         JSONObject watch = child(endpoint, "watchEndpoint");
         if (watch != null && !watch.optString("videoId", "").isEmpty()) {
             ProtoWriter data = new ProtoWriter();
@@ -120,6 +147,10 @@ final class CreatorOverlays {
     }
 
     private static byte[] thumbnails(JSONObject image) {
+        return thumbnails(image, 0);
+    }
+
+    private static byte[] thumbnails(JSONObject image, int defaultSize) {
         JSONArray entries = image == null ? null : image.optJSONArray("thumbnails");
         if (entries == null) return null;
         ProtoWriter list = new ProtoWriter();
@@ -130,8 +161,10 @@ final class CreatorOverlays {
             if (url.isEmpty()) continue;
             ProtoWriter thumbnail = new ProtoWriter();
             thumbnail.writeString(1, url.startsWith("//") ? "https:" + url : url);
-            thumbnail.writeInt32(2, entry.optInt("width", 0));
-            thumbnail.writeInt32(3, entry.optInt("height", 0));
+            int width = entry.optInt("width", 0);
+            int height = entry.optInt("height", 0);
+            thumbnail.writeInt32(2, width > 0 ? width : defaultSize);
+            thumbnail.writeInt32(3, height > 0 ? height : defaultSize);
             list.writeBytes(1, thumbnail.toByteArray());
             found = true;
         }

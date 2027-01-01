@@ -8,7 +8,7 @@ import com.viitube.proxy.proto.AndroidPlayerProto.Root.InfoCards.Collection.Card
 import org.json.JSONArray;
 import org.json.JSONObject;
 
-/** Builds non-navigating native video cards from the video cards returned by YouTube. */
+/** Builds native video cards and timed teasers from YouTube's player response. */
 final class InfoCards {
     private InfoCards() { }
 
@@ -29,10 +29,12 @@ final class InfoCards {
             if (video == null) continue;
             String title = text(video.optJSONObject("videoTitle"));
             JSONArray cues = card.optJSONArray("cueRanges");
-            JSONObject cue = cues == null ? null : cues.optJSONObject(0);
             if (title.isEmpty()) continue;
 
             VideoCard nativeVideo = new VideoCard().setTitle(formatted(title));
+            byte[] endpoint = CreatorOverlays.endpoint(video.optJSONObject("action"));
+            if (endpoint == null) endpoint = CreatorOverlays.endpoint(video.optJSONObject("navigationEndpoint"));
+            if (endpoint != null) nativeVideo.setEndpoint(endpoint);
             nativeVideo.setChannel(formatted(text(video.optJSONObject("channelName"))));
             nativeVideo.setViews(formatted(text(video.optJSONObject("viewCountText"))));
             nativeVideo.setLength(formatted(text(video.optJSONObject("lengthString"))));
@@ -44,7 +46,8 @@ final class InfoCards {
                     JSONObject thumbnail = thumbnails.optJSONObject(j);
                     if (thumbnail == null || thumbnail.optString("url", "").isEmpty()) continue;
                     thumbnailList.addThumbnail(new VideoCard.ThumbnailList.Thumbnail()
-                            .setUrl(thumbnail.optString("url", ""))
+                            .setUrl(thumbnail.optString("url", "").startsWith("//")
+                                    ? "https:" + thumbnail.optString("url", "") : thumbnail.optString("url", ""))
                             .setWidth(thumbnail.optInt("width", 0))
                             .setHeight(thumbnail.optInt("height", 0)));
                 }
@@ -53,12 +56,14 @@ final class InfoCards {
             JSONObject teaser = card.optJSONObject("teaser");
             JSONObject teaserRenderer = teaser == null ? null : teaser.optJSONObject("simpleCardTeaserRenderer");
             String message = teaserRenderer == null ? "" : text(teaserRenderer.optJSONObject("message"));
-            if (message.isEmpty()) message = title;
+            if (message.isEmpty()) message = "Suggested: " + title;
             Card nativeCard = new Card()
                     .setTeaser(new Card.TeaserContainer().setTeaser(
                             new Card.TeaserContainer.TeaserRenderer().setMessage(formatted(message))))
                     .setContent(new Card.Content().setVideo(nativeVideo));
-            if (cue != null) {
+            for (int j = 0; cues != null && j < cues.length(); j++) {
+                JSONObject cue = cues.optJSONObject(j);
+                if (cue == null) continue;
                 long start = cue.optLong("startCardActiveMs", -1);
                 long duration = cue.optLong("teaserDurationMs", -1);
                 long iconDuration = cue.optLong("iconAfterTeaserMs", -1);

@@ -4036,7 +4036,7 @@ final class YoutubeiResponses {
     }
 
     /** The subscribe button; the 2017 apps read the subscriber count out of it. */
-    private static AndroidFullNextProto.AuthorRendererData.SubscribeButtonData.SubContents
+    static AndroidFullNextProto.AuthorRendererData.SubscribeButtonData.SubContents
             nextSubscribeButton(String channelId, String subscribers) {
         AndroidFullNextProto.AuthorRendererData.SubscribeButtonData.SubContents subscribe =
                 new AndroidFullNextProto.AuthorRendererData.SubscribeButtonData.SubContents()

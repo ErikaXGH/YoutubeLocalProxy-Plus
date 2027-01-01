@@ -1791,6 +1791,9 @@ public final class AndroidPlayerProto {
                                 private AndroidPlayerProto.TextRuns mChannel;
                                 private AndroidPlayerProto.TextRuns mViews;
                                 private AndroidPlayerProto.TextRuns mLength;
+                                private byte[] mEndpoint = EMPTY_BYTES;
+                                public VideoCard setEndpoint(byte[] value) { mEndpoint = value == null ? EMPTY_BYTES : value; return this; }
+                                public byte[] getEndpoint() { return mEndpoint; }
                                 public VideoCard setThumbnail(AndroidPlayerProto.Root.InfoCards.Collection.CardContainer.Card.Content.VideoCard.ThumbnailList value) { mThumbnail = value; return this; }
                                 public AndroidPlayerProto.Root.InfoCards.Collection.CardContainer.Card.Content.VideoCard.ThumbnailList getThumbnail() { return mThumbnail; }
                                 public boolean hasThumbnail() { return mThumbnail != null; }
@@ -1813,6 +1816,7 @@ public final class AndroidPlayerProto {
                                     if (mTitle != null) writer.writeMessage(5, mTitle);
                                     if (mChannel != null) writer.writeMessage(6, mChannel);
                                     if (mViews != null) writer.writeMessage(7, mViews);
+                                    if (mEndpoint.length != 0) writer.writeBytes(9, mEndpoint);
                                     if (mLength != null) writer.writeMessage(17, mLength);
                                 }
 
@@ -1840,6 +1844,10 @@ public final class AndroidPlayerProto {
                                                 if ((tag & 7) != 2) { reader.skip(tag); break; }
                                                 if (mViews == null) mViews = new AndroidPlayerProto.TextRuns();
                                                 mViews.mergeFrom(reader.readMessage());
+                                                break;
+                                            case 9:
+                                                if ((tag & 7) != 2) { reader.skip(tag); break; }
+                                                mEndpoint = reader.readBytes();
                                                 break;
                                             case 17:
                                                 if ((tag & 7) != 2) { reader.skip(tag); break; }

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check native dummy video cards and their timed teaser without Gradle."""
+"""Check native video cards, watch navigation and timed teasers without Gradle."""
 from pathlib import Path
 import subprocess
 import tempfile
@@ -28,6 +28,9 @@ public class JSONObject {
         catch (NumberFormatException e) { return fallback; }
     }
     public int optInt(String name, int fallback) { return (int) optLong(name, fallback); }
+    public double optDouble(String name, double fallback) {
+        Object v = values.get(name); return v instanceof Number ? ((Number) v).doubleValue() : fallback;
+    }
 }
 """
 array_stub = """
@@ -77,6 +80,8 @@ class InfoCardsCheck {
     public static void main(String[] args) throws Exception {
         check(InfoCards.fromPlayer(new JSONObject()) == null, "no cards");
         JSONObject video = new JSONObject()
+                .put("action", new JSONObject().put("watchEndpoint",
+                        new JSONObject().put("videoId", "abcdefghijk")))
                 .put("videoTitle", new JSONObject().put("runs", new JSONArray()
                         .put(new JSONObject().put("text", "Video "))
                         .put(new JSONObject().put("text", "title"))))
@@ -99,6 +104,10 @@ class InfoCardsCheck {
         check(collection.getHeader().getSimpleText().equals("Cards"), "header");
         AndroidPlayerProto.Root.InfoCards.Collection.CardContainer.Card card = collection.getCard(0).getCard();
         check(card.getContent().getVideo().getTitle().getSimpleText().equals("Video title"), "title");
+        ProtoReader action = field(new ProtoReader(card.getContent().getVideo().toByteArray(), 0,
+                card.getContent().getVideo().toByteArray().length), 9);
+        action = field(action, 48687757);
+        check(action.readTag() == 10 && action.readString().equals("abcdefghijk"), "native watch action");
         check(card.getContent().getVideo().getThumbnail().getThumbnail(0).getWidth() == 320, "thumbnail");
         check(card.getTeaser().getTeaser().getMessage().getSimpleText().equals("Suggested"), "teaser");
         check(card.getCue(0).getStart() == 30000 && card.getCue(0).getTeaserDuration() == 7000
@@ -109,6 +118,13 @@ class InfoCardsCheck {
         check(InfoCards.fromPlayer(player(new JSONArray().put(entry(new JSONObject()
                 .put("simpleCardContentRenderer", new JSONObject()), cue("0", "1", "5"))))) == null,
                 "unrelated card types");
+        JSONObject repeated = entry(content, cue("30000", "7000", "5000"));
+        repeated.optJSONObject("cardRenderer").optJSONArray("cueRanges").put(cue("60000", "4000", "1000"));
+        repeated.optJSONObject("cardRenderer").put("teaser", new JSONObject());
+        card = InfoCards.fromPlayer(player(new JSONArray().put(repeated))).getCollection().getCard(0).getCard();
+        check(card.getCueCount() == 2 && card.getCue(1).getStart() == 60000, "all teaser cues retained");
+        check(card.getTeaser().getTeaser().getMessage().getSimpleText().equals("Suggested: Video title"),
+                "missing teaser text includes suggested video title");
     }
 }
 """
@@ -118,8 +134,13 @@ with tempfile.TemporaryDirectory() as temp:
     (directory / "JSONObject.java").write_text(object_stub)
     (directory / "JSONArray.java").write_text(array_stub)
     (directory / "InfoCardsCheck.java").write_text(test)
+    (directory / "YoutubeiResponses.java").write_text(
+        "package com.viitube.proxy; import com.viitube.proxy.proto.AndroidFullNextProto; "
+        "class YoutubeiResponses { static AndroidFullNextProto.AuthorRendererData.SubscribeButtonData.SubContents "
+        "nextSubscribeButton(String id,String count) { throw new AssertionError(\"not used for cards\"); } }")
     subprocess.run(["javac", "-d", str(directory), *(str(p) for p in proto.glob("*.java")),
-                    str(src / "InfoCards.java"), str(directory / "JSONObject.java"),
+                    str(src / "InfoCards.java"), str(src / "CreatorOverlays.java"),
+                    str(directory / "YoutubeiResponses.java"), str(directory / "JSONObject.java"),
                     str(directory / "JSONArray.java"), str(directory / "InfoCardsCheck.java")], check=True)
     subprocess.run(["java", "-cp", str(directory), "com.viitube.proxy.InfoCardsCheck"], check=True)
 print("Info card checks passed")
