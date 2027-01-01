@@ -7,11 +7,22 @@ import tempfile
 
 root = Path(__file__).resolve().parents[1]
 source = (root / "app/src/main/java/com/viitube/proxy/InnertubeEndpoint.java").read_text()
+responses = (root / "app/src/main/java/com/viitube/proxy/YoutubeiResponses.java").read_text()
+player_source = (root / "app/src/main/java/com/viitube/proxy/PlayerLookup.java").read_text()
 
 
-def extract(signature):
-    start = source.index(signature)
-    return source[start:source.index("\n    }", start) + len("\n    }")]
+def extract(signature, text=source):
+    start = text.index(signature)
+    opening = text.index("{", start)
+    depth = 0
+    for index in range(opening, len(text)):
+        if text[index] == "{":
+            depth += 1
+        elif text[index] == "}":
+            depth -= 1
+            if depth == 0:
+                return text[start:index + 1]
+    raise ValueError(signature)
 
 
 stubs = {}
@@ -36,7 +47,7 @@ class LiveMetadataCheck {
     static class Config {}
     static class Video {
         String id="", title="", description="", views="", duration="", channel="", channelId="";
-        String category="", published="";
+        String category="", published="", concurrentViewers="", thumbnail="", channelAvatar="";
         boolean live;
     }
     static JSONObject server;
@@ -55,22 +66,35 @@ class LiveMetadataCheck {
         for (Video video : videos) if (video.id.equals(id)) return true;
         return false;
     }
-    static Video parseVideo(JSONObject renderer) {
-        Video video = new Video();
-        video.id = renderer.optString("videoId", renderer.optString("contentId", ""));
-        return video;
-    }
+    static boolean isTruncated(String value) { return false; }
+    static String findFirst(Object value, String key) { return ""; }
+    static String channelAvatar(JSONObject value) { return ""; }
+    static String thumbnail(JSONObject value) { return ""; }
+    static final java.util.regex.Pattern COMPACT_COUNT =
+        java.util.regex.Pattern.compile("[0-9][0-9.,]*\\\\s*[kmb]?");
     static String text(JSONObject value) { return runs(value); }
+    static String tr(String s) { return s; }
+    static long parseCount(String s) { return Long.parseLong(numericCount(s)); }
+    static String shortCount(long n, String unit) { return n + " " + unit; }
+    static class InnertubeEndpoint { static class Video extends LiveMetadataCheck.Video {} }
 """ + "\n".join(extract(signature) for signature in (
     "    static boolean isLiveVideo(",
+    "    static Video parseVideo(JSONObject renderer)",
+    "    static Video parseVideo(JSONObject renderer,",
+    "    private static Video parseLockupVideo(",
     "        private static void collectObjects(",
     "    static void applyPlayerMetadata(",
+    "    static void applyLiveViewCount(",
+    "    private static String watchingCount(",
+    "        static String numericCount(",
     "    private static boolean hasAbsoluteDate(",
     "    private static String runs(",
     "    static Video topHypedVideo(",
     "    private static List<Video> collectVideos(",
     "    private static void collectVideoObjects(",
-)) + """
+)) + "\n" + extract("    static String videoViewCount(", responses) + "\n" + extract(
+    "    static String fullCount(", responses) + "\n" + extract(
+    "    private static JSONObject slimMetadata(", player_source) + """
     static void check(boolean value, String message) {
         if (!value) throw new AssertionError(message);
     }
@@ -84,6 +108,21 @@ class LiveMetadataCheck {
         check(isLiveVideo(new JSONObject().put("contentImage", new JSONObject().put(
             "thumbnailBadgeViewModel", new JSONObject().put("text", "LIVE")))), "view-model live badge");
         check(!isLiveVideo(new JSONObject().put("title", "LIVE recording")), "title is not evidence");
+        Video feed = parseVideo(new JSONObject().put("videoId", "aaaaaaaaaaa").put("isLive", true)
+            .put("viewCountText", new JSONObject().put("simpleText", "1.2K watching")));
+        check(feed.live && feed.concurrentViewers.equals("1200"), "classic feed concurrent count");
+        feed = parseVideo(new JSONObject().put("videoId", "aaaaaaaaaaa").put("isLive", true)
+            .put("viewCountText", new JSONObject().put("simpleText", "999,999 views")));
+        check(feed.concurrentViewers.isEmpty(), "feed lifetime views are not concurrent viewers");
+        JSONObject lockup = new JSONObject().put("isLive", true).put("contentId", "aaaaaaaaaaa")
+            .put("metadata", new JSONObject().put("lockupMetadataViewModel", new JSONObject()
+                .put("metadata", new JSONObject().put("contentMetadataViewModel", new JSONObject()
+                    .put("metadataRows", new JSONArray().put(new JSONObject()
+                        .put("metadataParts", new JSONArray().put(new JSONObject()
+                            .put("text", new JSONObject().put("content", "2.5K watching"))))))))));
+        feed = parseLockupVideo(lockup);
+        check(feed.concurrentViewers.equals("2500") && feed.channel.isEmpty(),
+            "view-model count is not mistaken for a channel");
         Video video = new Video();
         JSONObject player = new JSONObject().put("videoDetails", new JSONObject().put("isLiveContent", true));
         applyPlayerMetadata(video, player);
@@ -94,6 +133,36 @@ class LiveMetadataCheck {
         player.optJSONObject("videoDetails").put("isLive", false);
         applyPlayerMetadata(video, player);
         check(!video.live, "completed player clears stale live state");
+        InnertubeEndpoint.Video live = new InnertubeEndpoint.Video();
+        live.views = "999999";
+        JSONObject count = new JSONObject().put("isLive", true).put("viewCount",
+            new JSONObject().put("simpleText", "1,234 watching now"));
+        applyLiveViewCount(live, count);
+        check(live.live && live.concurrentViewers.equals("1234"), "watch page concurrent viewers");
+        check(videoViewCount(live, false).equals("1,234 watching"), "full concurrent count");
+        JSONObject activePlayer = new JSONObject().put("videoDetails", new JSONObject()
+            .put("isLive", true).put("viewCount", "999999"));
+        applyPlayerMetadata(live, slimMetadata(activePlayer));
+        check(live.concurrentViewers.equals("1234") && !videoViewCount(live, true).contains("999999"),
+            "player lifetime views do not replace concurrent viewers");
+        activePlayer.put("microformat", new JSONObject().put("playerMicroformatRenderer",
+            new JSONObject().put("liveBroadcastDetails", new JSONObject()
+                .put("isLiveNow", true).put("concurrentViewers", "4321"))));
+        applyPlayerMetadata(live, slimMetadata(activePlayer));
+        check(live.concurrentViewers.equals("4321"), "slim metadata preserves active viewer count");
+        activePlayer.optJSONObject("videoDetails").put("isLive", false);
+        activePlayer.optJSONObject("microformat").optJSONObject("playerMicroformatRenderer")
+            .optJSONObject("liveBroadcastDetails").put("isLiveNow", false);
+        applyPlayerMetadata(live, slimMetadata(activePlayer));
+        check(!live.live && live.concurrentViewers.isEmpty()
+                && videoViewCount(live, false).equals("999,999 views"), "finished stream returns to views");
+        live.live = true;
+        check(videoViewCount(live, false).equals("Watching now"), "missing count is not lifetime views");
+        applyLiveViewCount(live, new JSONObject().put("isLive", true).put("viewCount",
+            new JSONObject().put("simpleText", "0 watching")));
+        check(videoViewCount(live, false).equals("0 watching"), "explicit zero is preserved");
+        check(watchingCount("999,999 views").isEmpty(), "lifetime views are not a watcher count");
+        check(watchingCount("1 234 watching").equals("1234"), "space-grouped watcher count");
         server = new JSONObject().put("contents", new JSONArray()
             .put(new JSONObject().put("videoRenderer", new JSONObject().put("videoId", "invalid")))
             .put(new JSONObject().put("lockupViewModel", new JSONObject().put("contentId", "aaaaaaaaaaa")))
@@ -111,6 +180,7 @@ with tempfile.TemporaryDirectory() as directory:
         ("LiveMetadataCheck.java", java),
         ("org/json/JSONObject.java", stubs["object_stub"]),
         ("org/json/JSONArray.java", stubs["array_stub"]),
+        ("org/json/JSONException.java", "package org.json; public class JSONException extends Exception {}"),
         ("android/util/Log.java", "package android.util; public class Log { "
          "public static int i(String t,String m) { return 0; } }"),
     ):

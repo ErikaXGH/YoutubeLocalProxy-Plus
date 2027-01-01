@@ -196,6 +196,8 @@ final class YoutubeiResponses {
         if ("Date added (newest)".equals(english)) return "Data dodania (najnowsze)";
         if ("views".equals(english)) return "wyświetleń";
         if ("view".equals(english)) return "wyświetlenie";
+        if ("watching".equals(english)) return "ogl\u0105da";
+        if ("Watching now".equals(english)) return "Ogl\u0105daj\u0105 teraz";
         if ("All".equals(english)) return "Wszystkie";
         if ("Related".equals(english)) return "Podobne";
         if ("From".equals(english)) return "Od";
@@ -258,6 +260,17 @@ final class YoutubeiResponses {
         } catch (NumberFormatException e) {
             return 0;
         }
+    }
+
+    static String videoViewCount(InnertubeEndpoint.Video video, boolean shortened) {
+        if (video.live) {
+            if (video.concurrentViewers.isEmpty()) return tr("Watching now");
+            long watching = parseCount(video.concurrentViewers);
+            return shortened ? shortCount(watching, "watching")
+                    : fullCount(watching, "watching", "watching");
+        }
+        long views = parseCount(video.views);
+        return shortened ? shortCount(views, "views") : fullCount(views, "view", "views");
     }
 
     /** m:ss or h:mm:ss; empty when the length is unknown (live streams). */
@@ -395,7 +408,6 @@ final class YoutubeiResponses {
     /** generateVideo() of the reference server. */
     static VideoListProto.CompactVideoRenderer browseVideo(InnertubeEndpoint.Video video,
                                                           String authorAvatar, long now) {
-        long views = parseCount(video.views);
         VideoListProto.AuthorData author = browseAuthor(video.channel, video.channelId);
         VideoListProto.TextRuns length = browseRuns(video.live ? "LIVE" : lengthText(video.duration));
         if (video.live) length.getRun(0).setColor(0xffe62117);
@@ -405,9 +417,9 @@ final class YoutubeiResponses {
                 .setThumblist(browseThumbnails(hqThumbnail(video.id), 480, 360))
                 .setTitleData(browseRuns(video.title))
                 .setPublishedTimeText(browseRuns(relativeTime(video.published, now)))
-                .setViewCountText(browseRuns(fullCount(views, "view", "views")))
+                .setViewCountText(browseRuns(videoViewCount(video, false)))
                 .setLengthText(length)
-                .setShortViewCounts(browseRuns(shortCount(views, "views")))
+                .setShortViewCounts(browseRuns(videoViewCount(video, true)))
                 .setShortAuthorData(author)
                 .setLongAuthorData(author)
                 .setNavData(new VideoListProto.NavigationData().setNavProperties(
@@ -598,9 +610,9 @@ final class YoutubeiResponses {
         StringBuilder byline = new StringBuilder();
         if (!video.channel.isEmpty()) byline.append(video.channel);
         long views = parseCount(video.views);
-        if (views > 0) {
+        if (video.live || views > 0) {
             if (byline.length() > 0) byline.append(" \u2022 ");
-            byline.append(shortCount(views, "views"));
+            byline.append(videoViewCount(video, true));
         }
         String age = relativeTime(video.published, now);
         if (!age.isEmpty()) {
@@ -1061,8 +1073,7 @@ final class YoutubeiResponses {
         item.writeBytes(2, browseThumbnails(hqThumbnail(video.id), 480, 360).toByteArray());
         item.writeBytes(3, browseRuns(video.title).toByteArray());
         if (showDetails) {
-            long views = parseCount(video.views);
-            String details = shortCount(views, "views");
+            String details = videoViewCount(video, true);
             String age = relativeTime(video.published, now);
             if (!age.isEmpty()) details = details.isEmpty() ? age : details + " \u00b7 " + age;
             item.writeBytes(5, browseRuns(details).toByteArray());
@@ -1786,7 +1797,7 @@ final class YoutubeiResponses {
         card.writeMessage(4, browseRuns(creatorName));
         String age = relativeTime(video.published, now);
         long views = parseCount(video.views);
-        String metadata = views > 0 ? shortCount(views, "views") : "";
+        String metadata = video.live || views > 0 ? videoViewCount(video, true) : "";
         if (!age.isEmpty()) metadata = metadata.isEmpty() ? age : metadata + " · " + age;
         if (showDetails && !metadata.isEmpty()) card.writeMessage(5, browseRuns(metadata));
         String duration = video.live ? "LIVE" : lengthText(video.duration);
@@ -2633,7 +2644,6 @@ final class YoutubeiResponses {
     }
 
     static AndroidSearchProto.CompactVideoRenderer searchVideo(InnertubeEndpoint.Video video, long now) {
-        long views = parseCount(video.views);
         AndroidSearchProto.AuthorData author = searchAuthor(video.channel, video.channelId);
         AndroidSearchProto.TextRuns length = searchRuns(video.live ? "LIVE" : lengthText(video.duration));
         if (video.live) length.getRun(0).setColor(0xffe62117);
@@ -2643,9 +2653,9 @@ final class YoutubeiResponses {
                 .setThumblist(searchThumbnails(hqThumbnail(video.id), 480, 360))
                 .setTitleData(searchRuns(video.title))
                 .setPublishedTimeText(searchRuns(relativeTime(video.published, now)))
-                .setViewCountText(searchRuns(fullCount(views, "view", "views")))
+                .setViewCountText(searchRuns(videoViewCount(video, false)))
                 .setLengthText(length)
-                .setShortViewCounts(searchRuns(shortCount(views, "views")))
+                .setShortViewCounts(searchRuns(videoViewCount(video, true)))
                 .setShortAuthorData(author)
                 .setLongAuthorData(author)
                 .setNavData(new AndroidSearchProto.NavigationData().setNavProperties(
@@ -2963,7 +2973,6 @@ final class YoutubeiResponses {
 
     /** Compact recommendation card on the watch page; publish time is omitted intentionally. */
     static AndroidFullNextProto.CompactVideoRenderer nextVideo(InnertubeEndpoint.Video video) {
-        long views = parseCount(video.views);
         AndroidFullNextProto.TextRuns length = nextRuns(video.live ? "LIVE" : lengthText(video.duration));
         if (video.live) length.getRun(0).setColor(0xffe62117);
         AndroidFullNextProto.AuthorData.AuthorDataContent content =
@@ -2975,9 +2984,9 @@ final class YoutubeiResponses {
                 .setVideoId(video.id)
                 .setThumblist(nextThumbnails(hqThumbnail(video.id), 480, 360))
                 .setTitleData(nextRuns(video.title))
-                .setViewCountText(nextRuns(fullCount(views, "view", "views")))
+                .setViewCountText(nextRuns(videoViewCount(video, false)))
                 .setLengthText(length)
-                .setShortViewCounts(nextRuns(shortCount(views, "views")))
+                .setShortViewCounts(nextRuns(videoViewCount(video, true)))
                 .setShortAuthorData(author)
                 .setLongAuthorData(author)
                 .setNavData(new AndroidFullNextProto.NavigationData().setNavProperties(
@@ -3270,16 +3279,15 @@ final class YoutubeiResponses {
                        Queue queue, boolean inPlaylist, String highlightedId, boolean commentsDisabled) {
         InnertubeEndpoint.Video video = page.video;
         String channelId = video.channelId;
-        long views = parseCount(video.views);
         long likes = parseCount(video.likes);
         String published = publishedOn(video.published, page.dateText);
 
         AndroidFullNextProto.VideoMetadataRenderer metadata = new AndroidFullNextProto.VideoMetadataRenderer()
                 .setTitle(nextRuns(video.title))
-                .setViewCount(nextRuns(fullCount(views, "view", "views")))
+                .setViewCount(nextRuns(videoViewCount(video, false)))
                 .setDescription(linkedRuns(descriptionWithPublishedDate(video.description, published)))
                 .setVideoId(video.id)
-                .setShortViewCount(nextRuns(shortCount(views, "views")))
+                .setShortViewCount(nextRuns(videoViewCount(video, true)))
                 .setAllowRatings(1)
                 .setIsLimitedState(0)
                 .addPb13(new AndroidFullNextProto.VideoMetadataRenderer.PbVarious13().addPb(
@@ -3452,13 +3460,12 @@ final class YoutubeiResponses {
                     .setTitle(nextRuns(tr("Up next")));
             for (int i = 0; i < related.size() && i < 12; i++) {
                 InnertubeEndpoint.Video item = related.get(i);
-                long views = parseCount(item.views);
                 AndroidFullNextProto.EndScreenVideo entry = new AndroidFullNextProto.EndScreenVideo()
                         .setVideoId(item.id)
                         .setThumbnail(nextThumbnails(hqThumbnail(item.id), 480, 360))
                         .setTitle(nextRuns(item.title))
                         .setByline(nextRuns(item.channel))
-                        .setViews(nextRuns(shortCount(views, "views")))
+                        .setViews(nextRuns(videoViewCount(item, true)))
                         .setLengthSeconds(InnertubeEndpoint.durationSecondsPublic(item.duration))
                         .setNavigation(new AndroidFullNextProto.NavigationData().setNavProperties(
                                 new AndroidFullNextProto.NavigationData.NavData().setNavId(item.id)));
@@ -4216,16 +4223,15 @@ final class YoutubeiResponses {
             AndroidFullNextProto.AuthorRendererData.SubscribeButtonData.SubContents subscribe,
             long now, int clientMajorVersion) {
         InnertubeEndpoint.Video video = page.video;
-        long views = parseCount(video.views);
         long likes = parseCount(video.likes);
         String published = publishedOn(video.published, page.dateText);
         String description = descriptionWithPublishedDate(video.description, published);
-        String expanded = fullCount(views, "view", "views");
+        String expanded = videoViewCount(video, false);
 
         AndroidFullNextProto.SlimVideoMetadataRenderer slim =
                 new AndroidFullNextProto.SlimVideoMetadataRenderer()
                         .setTitle(nextRuns(video.title))
-                        .setCollapsedSubtitle(nextRuns(shortCount(views, "views")))
+                        .setCollapsedSubtitle(nextRuns(videoViewCount(video, true)))
                         .setExpandedSubtitle(nextRuns(expanded))
                         .setVideoId(video.id);
         byte[] hashtagBadge = watchHashtagBadge(video.title, video.description);

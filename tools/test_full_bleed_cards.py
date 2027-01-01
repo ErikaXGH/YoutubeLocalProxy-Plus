@@ -38,12 +38,13 @@ class FullBleedCardsCheck {
     static class InnertubeEndpoint {
         static class Video {
             String id = "video", title = "title", channel = "channel", channelId = "UC1";
-            String views = "123", published = "date", channelAvatar = "", duration = "1:23";
+            String views = "123", published = "date", channelAvatar = "", duration = "1:23", concurrentViewers = "";
             boolean live;
         }
     }
     static long parseCount(String s) { return Long.parseLong(s); }
     static String shortCount(long n, String unit) { return n + " " + unit; }
+    static String fullCount(long n, String singular, String plural) { return n + " " + plural; }
     static String relativeTime(String s, long now) { return s; }
     static String maxresThumbnail(String id) { return "max/" + id; }
     static String hqThumbnail(String id) { return "hq/" + id; }
@@ -72,6 +73,7 @@ class FullBleedCardsCheck {
     "    private static AndroidFullNextProto.ButtonEndpoint shareEndpoint(",
     "    private static AndroidFullNextProto.ButtonEndpoint nativeShareEndpoint(",
     "    static VideoListProto.VideoWithContextRenderer browseFeedVideo(",
+    "    static String videoViewCount(",
     "    private static void addFeedCard(",
     "    static byte[] autoplaySettings(",
     "    private static byte[] nativeSettingEndpoint(",
@@ -225,10 +227,14 @@ class FullBleedCardsCheck {
         check(card.hasDuration() && card.getOverlayCount() == 1, "duration");
         InnertubeEndpoint.Video live = new InnertubeEndpoint.Video();
         live.live = true;
+        live.concurrentViewers = "42";
         live.duration = "";
         VideoListProto.VideoWithContextRenderer liveCard = VideoListProto.VideoWithContextRenderer.parseFrom(
             browseFeedVideo(live, "", 0).toByteArray());
         check(liveCard.getDuration().getRun(0).getText().equals("LIVE"), "active live timestamp");
+        check(liveCard.getByline().getRun(0).getText().contains("42 watching")
+                && !liveCard.getByline().getRun(0).getText().contains("123 views"),
+                "live byline uses concurrent viewers, not lifetime views");
         check(liveCard.getOverlay(0).getNativeTimeCount() == 1
             && liveCard.getOverlay(0).getNativeTime(0).getLive() == 2,
             "native red LIVE style survives serialization");

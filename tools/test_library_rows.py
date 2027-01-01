@@ -31,7 +31,7 @@ class LibraryRowsCheck {
     static class YouTubeAuth { static boolean signedIn() { return true; } }
     static class InnertubeEndpoint {
         static class Video {
-            String id, title, channel = "Channel", views = "123", published = "", duration = "1:23", thumbnail = "";
+            String id, title, channel = "Channel", views = "123", published = "", duration = "1:23", thumbnail = "", concurrentViewers = "";
             boolean live;
             Video(String id, String title) { this.id = id; this.title = title; }
         }
@@ -41,6 +41,7 @@ class LibraryRowsCheck {
     static byte[] library() { return new byte[0]; }
     static long parseCount(String s) { return Long.parseLong(s); }
     static String shortCount(long n, String unit) { return n + " " + unit; }
+    static String fullCount(long n, String singular, String plural) { return n + " " + plural; }
     static String relativeTime(String s, long now) { return s; }
     static String lengthText(String s) { return s; }
     static String hqThumbnail(String id) { return "https://i.ytimg.com/vi/" + id + "/hqdefault.jpg"; }
@@ -70,6 +71,7 @@ class LibraryRowsCheck {
     "    private static VideoListProto.Root.ResponseBody.SingleColumnBrowseResultsRenderer.Tabs.TabRenderer\n            .ContentEntry.ContentData.ContentActualData libraryRecent(",
     "    private static byte[] creatorShelfVideo(InnertubeEndpoint.Video video, String creatorName, long now,\n",
     "    private static byte[] shelfVideo(",
+    "    static String videoViewCount(",
     "    private static VideoListProto.Root.ResponseBody.SingleColumnBrowseResultsRenderer.Tabs.TabRenderer\n            .ContentEntry.ContentData.ContentActualData shelfPart(String title, String subtitle,\n                                                                  String avatar, String channelId,",
     "    private static boolean shareIntentKnown() {",
     "    static byte[] videoMenu(",

@@ -272,7 +272,8 @@ public class PlayerLookup {
      * Feed metadata of a video (title, description, counts, author, publish date). Only these
      * few fields are kept - in memory and for 24 hours on disk - instead of the full player
      * response, which is hundreds of KB and slow to copy and parse on old phones. No stream
-     * URLs are stored. The returned object is shared and must not be modified.
+     * URLs are stored. Active and upcoming broadcasts bypass this long-lived metadata cache.
+     * The returned object is shared and must not be modified.
      */
     public static JSONObject fetchUploadMetadata(String videoId, Config config, Context context)
             throws Exception {
@@ -281,7 +282,7 @@ public class PlayerLookup {
             if (cached != null) return cached;
         }
         File cache = context == null ? null
-                : HttpClient.cacheFile(context.getCacheDir(), "video_metadata_v1", videoId);
+                : HttpClient.cacheFile(context.getCacheDir(), "video_metadata_v2", videoId);
         if (cache != null && HttpClient.isFresh(cache, METADATA_MAX_AGE_MS)) {
             try {
                 JSONObject cached = new JSONObject(HttpClient.readFile(cache));
@@ -297,7 +298,14 @@ public class PlayerLookup {
         client.put("clientScreen", "WATCH")
                 .put("originalUrl", "https://www.youtube.com/watch?v=" + videoId);
         JSONObject metadata = slimMetadata(InnertubeEndpoint.requestFast("player", payload, config));
-        if (metadata.optJSONObject("videoDetails") != null) {
+        JSONObject details = metadata.optJSONObject("videoDetails");
+        JSONObject microformat = metadata.optJSONObject("microformat");
+        JSONObject renderer = microformat == null ? null : microformat.optJSONObject("playerMicroformatRenderer");
+        JSONObject broadcast = renderer == null ? null : renderer.optJSONObject("liveBroadcastDetails");
+        boolean dynamic = details != null && (details.optBoolean("isLive", false)
+                || details.optBoolean("isUpcoming", false))
+                || broadcast != null && broadcast.optBoolean("isLiveNow", false);
+        if (details != null && !dynamic) {
             rememberMetadata(videoId, metadata);
             if (cache != null) {
                 try { HttpClient.writeFile(cache, metadata.toString()); }
@@ -319,7 +327,8 @@ public class PlayerLookup {
         if (details != null) {
             JSONObject copy = new JSONObject();
             for (String key : new String[]{"title", "shortDescription", "viewCount",
-                    "lengthSeconds", "author", "channelId"}) {
+                    "lengthSeconds", "author", "channelId", "isLive", "isUpcoming",
+                    "concurrentViewers"}) {
                 if (details.has(key)) copy.put(key, details.opt(key));
             }
             slim.put("videoDetails", copy);
@@ -329,7 +338,8 @@ public class PlayerLookup {
                 ? null : microformat.optJSONObject("playerMicroformatRenderer");
         if (renderer != null) {
             JSONObject copy = new JSONObject();
-            for (String key : new String[]{"publishDate", "uploadDate", "description", "category"}) {
+            for (String key : new String[]{"publishDate", "uploadDate", "description", "category",
+                    "liveBroadcastDetails"}) {
                 if (renderer.has(key)) copy.put(key, renderer.opt(key));
             }
             slim.put("microformat", new JSONObject().put("playerMicroformatRenderer", copy));

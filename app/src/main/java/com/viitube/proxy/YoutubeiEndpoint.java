@@ -792,7 +792,8 @@ public class YoutubeiEndpoint implements Endpoint {
         try {
             InnertubeEndpoint.Video top = InnertubeEndpoint.topHypedVideo(region, config);
             if (top == null) return null;
-            List<InnertubeEndpoint.Video> videos = java.util.Collections.singletonList(top);
+            List<InnertubeEndpoint.Video> videos = new ArrayList<InnertubeEndpoint.Video>();
+            videos.add(top);
             boolean complete = InnertubeEndpoint.enrichVideos(videos, config, context);
             if (!top.channelId.matches("UC[A-Za-z0-9_-]{22}") || top.channel.trim().isEmpty()) {
                 android.util.Log.w(TAG, "Top Hype video's creator metadata is unavailable");
@@ -802,6 +803,23 @@ public class YoutubeiEndpoint implements Endpoint {
             creator.channelId = top.channelId;
             creator.channelName = top.channel;
             creator.avatar = top.channelAvatar;
+            try {
+                ChannelEndpoint.Uploads uploads = ChannelEndpoint.loadUploads(top.channelId, 9, config);
+                java.util.Set<String> ids = new java.util.HashSet<String>();
+                ids.add(top.id);
+                for (InnertubeEndpoint.Video upload : uploads.videos) {
+                    if (videos.size() >= 9) break;
+                    if (!InnertubeEndpoint.isValidVideoId(upload.id) || upload.title.trim().isEmpty()
+                            || !ids.add(upload.id)) continue;
+                    InnertubeEndpoint.Video video = upload.copy();
+                    video.channelId = top.channelId;
+                    video.channel = top.channel;
+                    videos.add(video);
+                }
+            } catch (Exception e) {
+                android.util.Log.w(TAG, "Top Hype creator uploads unavailable", e);
+                complete = false;
+            }
             creator.videos = videos;
             creator.metadataComplete = complete;
             if (creator.avatar.isEmpty()) {
@@ -1053,7 +1071,7 @@ public class YoutubeiEndpoint implements Endpoint {
             String key = (music ? "music_" : "trending_") + gl
                     + (category.isEmpty() || music ? "" : "_" + category)
                     + (feedCards ? "_v12" : "") + feedCardCacheSuffix()
-                    + (creatorShelf ? "_hype1" : "");
+                    + (creatorShelf ? "_hype2" : "");
             byte[] cached = cached(context, key, POPULAR_MAX_AGE_MS);
             if (cached != null) return protobuf(cached);
             final List<InnertubeEndpoint.Video> videos = popular(gl, category, 30, config);
@@ -1933,7 +1951,7 @@ public class YoutubeiEndpoint implements Endpoint {
                 + (plusComments ? "_plus" : "")
                 + (version >= 14 ? "_v14" : "")
                 + (YoutubeiResponses.isClient143853()
-                        ? "_comments19v14_chips2_category1_music3_live1_hashtag3_bell1_autonav2_engagement2_" + Integer.toHexString(YoutubeiResponses.tr("Related").hashCode()) : "")
+                        ? "_comments19v14_chips2_category1_music3_live2_hashtag3_bell1_autonav2_engagement2_" + Integer.toHexString(YoutubeiResponses.tr("Related").hashCode()) : "")
                 + (playlistId.isEmpty() ? "" : "_" + playlistId + "_" + playlistIndex);
         // The subscribe button shows the account's real state, so the answer is per version of it.
         AccountActions.refreshSubscriptions(config);
@@ -2005,7 +2023,7 @@ public class YoutubeiEndpoint implements Endpoint {
                 relatedToken, moreComments, comments, plusComments, queue, !playlistId.isEmpty(),
                 highlightedId, commentsDisabled);
         preload(context, config, videoId, page, queue);
-        if (linkedComment == null && !(YouTubeAuth.signedIn() && withComments) && !page.video.title.isEmpty() && commentsReady && namesReady
+        if (!page.video.live && linkedComment == null && !(YouTubeAuth.signedIn() && withComments) && !page.video.title.isEmpty() && commentsReady && namesReady
                 && (!YoutubeiResponses.isClient143853() || page.metadataReady)
                 && (!standaloneCountdown || !page.related.isEmpty())) {
             store(context, key, answer);
@@ -2763,7 +2781,7 @@ public class YoutubeiEndpoint implements Endpoint {
         }
         if (YoutubeiResponses.isClient143853()) AccountActions.refreshSubscriptions(config);
         String key = "search_" + query + "_" + offset + (continuation ? "_more" : "")
-                + (YoutubeiResponses.isClient143853() ? "_channel14v4_live1" : "")
+                + (YoutubeiResponses.isClient143853() ? "_channel14v4_live2" : "")
                 + (YoutubeiResponses.isClient143853() && YouTubeAuth.signedIn()
                     ? "_s" + AccountActions.subscriptionsVersion() : "");
         byte[] cached = cached(context, key, 30L * 60 * 1000);
@@ -2972,7 +2990,7 @@ public class YoutubeiEndpoint implements Endpoint {
 
     private static String feedCardCacheSuffix() {
         return YoutubeiResponses.useModernFeedLayout()
-                ? "_fullbleed4_" + (YouTubeAuth.signedIn() ? "signed_" : "guest_")
+                ? "_fullbleed5_" + (YouTubeAuth.signedIn() ? "signed_" : "guest_")
                         + (YoutubeiResponses.isClient143853() ? "share14_inline1_" : "")
                         + Integer.toHexString(YoutubeiResponses.tr("Share").hashCode())
                 : "";

@@ -30,6 +30,7 @@ class CreatorShelfCheck {
     static String lengthText(String s) { return s; }
     static long parseCount(String s) { return Long.parseLong(s); }
     static String shortCount(long n, String unit) { return n + " " + unit; }
+    static String fullCount(long n, String singular, String plural) { return n + " " + plural; }
     static String hqThumbnail(String id) { return "https://example.com/" + id; }
     static String avatarOrDefault(String value) { return value == null || value.isEmpty() ? "default" : value; }
     static class Config {}
@@ -38,12 +39,14 @@ class CreatorShelfCheck {
         static boolean complete = true;
         static Video top;
         static Video topHypedVideo(String region, Config config) { return top; }
+        static boolean isValidVideoId(String id) { return id.matches("[A-Za-z0-9_-]{11}"); }
         static boolean enrichVideos(List<Video> videos, Config config, Context context) { return complete; }
         static class Video {
             String id = "", title = "", channel = "", channelId = "", channelAvatar = "";
-            String views = "0", published = "", duration = "", thumbnail = "";
+            String views = "0", published = "", duration = "", thumbnail = "", concurrentViewers = "";
             boolean live;
             Video(String id, String title) { this.id = id; this.title = title; }
+            Video copy() { return new Video(id, title); }
         }
     }
     static class ChannelEndpoint {
@@ -91,6 +94,7 @@ class CreatorShelfCheck {
     extract(responses, "    private static byte[] finishBrowse("),
     extract(responses, "    private static VideoListProto.Root.HeaderRender textHeader("),
     extract(responses, "    private static byte[] rawField("),
+    extract(responses, "    static String videoViewCount("),
     extract(responses, "    static final class CreatorShelf {"),
     extract(responses, "    static byte[] videoList(String identifier, String title, List<InnertubeEndpoint.Video> videos,\n                            long now, boolean feedCards, java.util.Map<String, String> avatars,\n                            com.viitube.proxy.proto.ChannelBarProto bar,\n                            com.viitube.proxy.proto.ProtoMessage sectionHeader, CreatorShelf creator)"),
     extract(responses, "    private static VideoListProto.Root.ResponseBody.SingleColumnBrowseResultsRenderer.Tabs.TabRenderer\n            .ContentEntry.ContentData.ContentActualData creatorShelfPart("),
@@ -197,10 +201,27 @@ class CreatorShelfCheck {
         upload.channelId = uc2; upload.channel = "Creator"; upload.channelAvatar = shelf.avatar;
         InnertubeEndpoint.top = upload;
         InnertubeEndpoint.complete = false;
+        ChannelEndpoint.Uploads uploads = new ChannelEndpoint.Uploads();
+        uploads.videos.add(upload);
+        uploads.videos.add(secondUpload);
+        uploads.videos.add(secondUpload);
+        uploads.videos.add(new InnertubeEndpoint.Video("invalid", "Bad ID"));
+        uploads.videos.add(new InnertubeEndpoint.Video("zzzzzzzzzzz", ""));
+        for (int i = 0; i < 10; i++) {
+            uploads.videos.add(new InnertubeEndpoint.Video("video00000" + i, "Recent " + i));
+        }
+        ChannelEndpoint.channels.put(uc2, uploads);
         YoutubeiResponses.CreatorShelf selected = loadCreatorShelf("US", new Config(), new Context());
-        check(selected != null && selected.channelId.equals(uc2) && selected.videos.size() == 1
+        check(selected != null && selected.channelId.equals(uc2) && selected.videos.size() == 9
                 && selected.videos.get(0) == upload && !selected.metadataComplete,
-                "number one Hype video, not an ordinary trending creator");
+                "number one Hype video remains first with up to nine distinct uploads");
+        check(selected.videos.get(1).id.equals(secondUpload.id)
+                && selected.videos.get(1).channelId.equals(uc2)
+                && selected.videos.get(1).channel.equals("Creator"), "creator's own latest uploads");
+        ChannelEndpoint.failures.add(uc2);
+        selected = loadCreatorShelf("US", new Config(), new Context());
+        check(selected != null && selected.videos.size() == 1 && !selected.metadataComplete,
+                "uploads failure preserves the real Hype video");
         InnertubeEndpoint.top = null;
         check(loadCreatorShelf("US", new Config(), new Context()) == null,
                 "no fabricated fallback when leaderboard is missing");

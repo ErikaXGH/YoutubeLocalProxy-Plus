@@ -1038,6 +1038,7 @@ public class InnertubeEndpoint implements Endpoint {
             if (viewRenderer != null) {
                 String views = runs(viewRenderer.optJSONObject("viewCount"));
                 if (!views.isEmpty()) page.video.views = numericCount(views);
+                applyLiveViewCount(page.video, viewRenderer);
             }
             page.dateText = runs(primary.optJSONObject("dateText"));
         }
@@ -2885,7 +2886,7 @@ public class InnertubeEndpoint implements Endpoint {
                 ids.append(video.id);
             }
             if (ids.length() == 0) return;
-            String url = "https://www.googleapis.com/youtube/v3/videos?part=snippet,statistics&id="
+            String url = "https://www.googleapis.com/youtube/v3/videos?part=snippet,statistics,liveStreamingDetails&id="
                     + URLEncoder.encode(ids.toString(), "UTF-8")
                     + "&key=" + URLEncoder.encode(apiKey, "UTF-8");
             JSONObject response = new JSONObject(HttpClient.getUrl(url, DEFAULT_WEB_USER_AGENT,
@@ -2911,6 +2912,15 @@ public class InnertubeEndpoint implements Endpoint {
                         video.views = statistics.optString("viewCount", video.views);
                         video.likes = statistics.optString("likeCount", video.likes);
                     }
+                    JSONObject liveDetails = item.optJSONObject("liveStreamingDetails");
+                    if (snippet != null && snippet.has("liveBroadcastContent")) {
+                        video.live = "live".equals(snippet.optString("liveBroadcastContent", ""));
+                    }
+                    if (video.live && liveDetails != null) {
+                        video.concurrentViewers = liveDetails.optString("concurrentViewers",
+                                video.concurrentViewers);
+                    }
+                    if (!video.live) video.concurrentViewers = "";
                     break;
                 }
             }
@@ -2945,6 +2955,13 @@ public class InnertubeEndpoint implements Endpoint {
             video.live = broadcast.optBoolean("isLiveNow", false);
         }
         if (details.optBoolean("isUpcoming", false)) video.live = false;
+        if (video.live) {
+            String watching = details.optString("concurrentViewers", "");
+            if (broadcast != null) watching = broadcast.optString("concurrentViewers", watching);
+            if (!watching.isEmpty()) video.concurrentViewers = numericCount(watching);
+        } else {
+            video.concurrentViewers = "";
+        }
         video.channel = details.optString("author", video.channel);
         video.channelId = details.optString("channelId", video.channelId);
         if (playerMetadata != null && video.category.isEmpty()) {
@@ -3221,6 +3238,7 @@ public class InnertubeEndpoint implements Endpoint {
         video.duration = text(renderer.optJSONObject("lengthText"));
         if (video.duration.isEmpty()) video.duration = renderer.optString("lengthSeconds", "");
         video.live = isLiveVideo(renderer);
+        if (video.live) video.concurrentViewers = watchingCount(video.views);
         video.published = text(renderer.optJSONObject("publishedTimeText"));
         JSONArray videoInfo = renderer.optJSONObject("videoInfo") == null
                 ? null : renderer.optJSONObject("videoInfo").optJSONArray("runs");
@@ -3229,7 +3247,9 @@ public class InnertubeEndpoint implements Endpoint {
                 JSONObject run = videoInfo.optJSONObject(i);
                 String part = run == null ? "" : run.optString("text", "").trim();
                 String normalized = part.toLowerCase(Locale.US);
-                if (video.views.isEmpty() && normalized.contains("view")) video.views = part;
+                if (video.live && normalized.contains("watching")) {
+                    video.concurrentViewers = watchingCount(part);
+                } else if (video.views.isEmpty() && normalized.contains("view")) video.views = part;
                 else if (video.published.isEmpty() && normalized.endsWith(" ago")) video.published = part;
             }
         }
@@ -3256,6 +3276,23 @@ public class InnertubeEndpoint implements Endpoint {
             if ("LIVE".equalsIgnoreCase(label) || "NA \u017bYWO".equalsIgnoreCase(label)) return true;
         }
         return false;
+    }
+
+    static void applyLiveViewCount(Video video, JSONObject renderer) {
+        if (renderer.has("isLive")) video.live = renderer.optBoolean("isLive", false);
+        if (video.live) {
+            String watching = watchingCount(text(renderer.optJSONObject("viewCount")));
+            if (!watching.isEmpty()) video.concurrentViewers = watching;
+        } else {
+            video.concurrentViewers = "";
+        }
+    }
+
+    private static String watchingCount(String value) {
+        if (value == null || !value.matches(".*[0-9].*")) return "";
+        String normalized = value.toLowerCase(Locale.US);
+        if (normalized.contains("view") || normalized.contains("wy\u015bwietl")) return "";
+        return numericCount(value.replaceAll("(?<=\\d)[\\s\\u00a0\\u202f]+(?=\\d)", ""));
     }
 
     /**
@@ -3356,11 +3393,17 @@ public class InnertubeEndpoint implements Endpoint {
         if (video.channel.isEmpty() && !metadataParts.isEmpty()) {
             // Collaborations list "Channel A and Channel B" without a channel link.
             String first = metadataParts.get(0).toLowerCase(Locale.US);
-            if (!first.contains(" view") && !first.contains(" ago")) video.channel = metadataParts.get(0);
+            if (!first.contains(" view") && !first.contains(" ago") && !first.contains("watching")
+                    && !first.contains("ogl\u0105da") && !COMPACT_COUNT.matcher(first).matches()) {
+                video.channel = metadataParts.get(0);
+            }
         }
         for (String part : metadataParts) {
             String normalized = part.toLowerCase(Locale.US);
-            if (normalized.contains(" view") || COMPACT_COUNT.matcher(normalized).matches()) {
+            if (video.live && (normalized.contains("watching") || normalized.contains("ogl\u0105da")
+                    || COMPACT_COUNT.matcher(normalized).matches())) {
+                video.concurrentViewers = watchingCount(part);
+            } else if (normalized.contains(" view") || COMPACT_COUNT.matcher(normalized).matches()) {
                 // "1.2M views", or the compact "207M" used for related videos
                 video.views = numericCount(part);
             } else if (normalized.contains(" ago")) {
@@ -3845,6 +3888,7 @@ public class InnertubeEndpoint implements Endpoint {
         String thumbnail = "";
         String category = "";
         boolean live;
+        String concurrentViewers = "";
         final List<String[]> musicMetadataRows = new ArrayList<String[]>();
         /** Picture of the channel, as the feed answer carried it. */
         String channelAvatar = "";
@@ -3865,6 +3909,7 @@ public class InnertubeEndpoint implements Endpoint {
             copy.thumbnail = thumbnail;
             copy.category = category;
             copy.live = live;
+            copy.concurrentViewers = concurrentViewers;
             for (String[] row : musicMetadataRows) {
                 copy.musicMetadataRows.add(new String[]{row[0], row[1]});
             }
