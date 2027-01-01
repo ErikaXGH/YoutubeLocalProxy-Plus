@@ -49,6 +49,9 @@ class StoryboardLookupCheck {
         static JSONObject answer, request;
         static boolean fail;
         static String hl(Config config) { return "en"; }
+        static JSONObject requestFast(String endpoint, JSONObject payload, Config config) {
+            return null;
+        }
         static JSONObject context(Config config) {
             return new JSONObject().put("context", new JSONObject().put("client", new JSONObject()));
         }
@@ -99,8 +102,12 @@ class StoryboardLookupCheck {
 )) + """
     }
     static class InfoCards {
-        static Object fromPlayer(JSONObject player) {
-            return player.optJSONObject("videoCard");
+        static boolean hasCards(JSONObject player) {
+            return player != null && player.optJSONObject("videoCard") != null;
+        }
+        static boolean needsContent(JSONObject player) { return false; }
+        static Object fromPlayer(JSONObject player, JSONObject next) {
+            return player == null ? null : player.optJSONObject("videoCard");
         }
     }
 """ + extract(endpoint, "    private static boolean populateStoryboard(") + "\n" + \

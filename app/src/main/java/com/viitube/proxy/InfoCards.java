@@ -5,6 +5,7 @@ import com.viitube.proxy.proto.AndroidPlayerProto.Root.InfoCards.Collection;
 import com.viitube.proxy.proto.AndroidPlayerProto.Root.InfoCards.Collection.CardContainer;
 import com.viitube.proxy.proto.AndroidPlayerProto.Root.InfoCards.Collection.CardContainer.Card;
 import com.viitube.proxy.proto.AndroidPlayerProto.Root.InfoCards.Collection.CardContainer.Card.Content.VideoCard;
+import com.viitube.proxy.proto.ProtoWriter;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -12,11 +13,46 @@ import org.json.JSONObject;
 final class InfoCards {
     private InfoCards() { }
 
-    static AndroidPlayerProto.Root.InfoCards fromPlayer(JSONObject player) {
+    private static JSONObject collection(JSONObject player) {
         JSONObject cards = player.optJSONObject("cards");
-        JSONObject renderer = cards == null ? null : cards.optJSONObject("cardCollectionRenderer");
+        return cards == null ? null : cards.optJSONObject("cardCollectionRenderer");
+    }
+
+    static boolean hasCards(JSONObject player) {
+        JSONObject renderer = collection(player);
+        JSONArray entries = renderer == null ? null : renderer.optJSONArray("cards");
+        return entries != null && entries.length() > 0;
+    }
+
+    /** Whether any card arrived as teaser and timing only, leaving its content to the watch-next answer. */
+    static boolean needsContent(JSONObject player) {
+        if (!hasCards(player)) return false;
+        JSONArray entries = collection(player).optJSONArray("cards");
+        for (int i = 0; i < entries.length(); i++) {
+            JSONObject card = child(entries.optJSONObject(i), "cardRenderer");
+            if (card != null && card.optJSONObject("content") == null) return true;
+        }
+        return false;
+    }
+
+    static AndroidPlayerProto.Root.InfoCards fromPlayer(JSONObject player) {
+        return fromPlayer(player, null);
+    }
+
+    static AndroidPlayerProto.Root.InfoCards fromPlayer(JSONObject player, JSONObject next) {
+        JSONObject renderer = collection(player);
         JSONArray entries = renderer == null ? null : renderer.optJSONArray("cards");
         if (entries == null) return null;
+        JSONObject section = descriptionSection(next);
+        JSONArray described = section == null ? null : section.optJSONArray("infocards");
+        int contentCards = 0;
+        for (int i = 0; i < entries.length(); i++) {
+            JSONObject card = child(entries.optJSONObject(i), "cardRenderer");
+            if (card != null && !corrections(card)) contentCards++;
+        }
+        // Correction notices have a teaser but no entry in the description's list of cards.
+        boolean skipCorrections = described != null && described.length() == contentCards;
+        int nextDescribed = 0;
 
         Collection collection = new Collection();
         String header = text(renderer.optJSONObject("headerText"));
@@ -26,50 +62,29 @@ final class InfoCards {
         for (int i = 0; i < entries.length(); i++) {
             JSONObject wrapper = entries.optJSONObject(i);
             JSONObject card = wrapper == null ? null : wrapper.optJSONObject("cardRenderer");
-            JSONObject content = card == null ? null : card.optJSONObject("content");
-            if (content == null) continue;
-            JSONObject item = content.optJSONObject("videoInfoCardContentRenderer");
-            int type = 1;
-            if (item == null) {
-                item = content.optJSONObject("playlistInfoCardContentRenderer");
-                type = 2;
-            }
-            if (item == null) {
-                item = content.optJSONObject("channelInfoCardContentRenderer");
-                type = 3;
-            }
-            if (item == null) continue;
-            String title = text(item.optJSONObject(type == 1 ? "videoTitle"
-                    : type == 2 ? "playlistTitle" : "channelTitle"));
-            JSONArray cues = card.optJSONArray("cueRanges");
-            if (title.isEmpty()) continue;
-
-            byte[] endpoint = CreatorOverlays.endpoint(item.optJSONObject("action"));
-            if (endpoint == null) endpoint = CreatorOverlays.endpoint(item.optJSONObject("navigationEndpoint"));
-            if (endpoint == null) continue;
-            VideoCard.ThumbnailList images = thumbnails(item.optJSONObject(type == 1 ? "videoThumbnail"
-                    : type == 2 ? "playlistThumbnail" : "channelThumbnail"));
-            Card.Content nativeContent = new Card.Content();
-            if (type == 1) {
-                nativeContent.setVideo(new VideoCard().setTitle(formatted(title)).setEndpoint(endpoint)
-                        .setThumbnail(images)
-                        .setChannel(formatted(text(item.optJSONObject("channelName"))))
-                        .setViews(formatted(text(item.optJSONObject("viewCountText"))))
-                        .setLength(formatted(text(item.optJSONObject("lengthString")))));
-            } else if (type == 2) {
-                nativeContent.setPlaylist(new Card.Content.PlaylistCard().setTitle(formatted(title))
-                        .setEndpoint(endpoint).setThumbnail(images)
-                        .setChannel(formatted(text(item.optJSONObject("channelName"))))
-                        .setVideoCount(formatted(text(item.optJSONObject("videoCountText")))));
-            } else {
-                nativeContent.setChannel(new Card.Content.ChannelCard().setTitle(formatted(title))
-                        .setEndpoint(endpoint).setThumbnail(images)
-                        .setSubscribers(formatted(text(item.optJSONObject("channelSubscriberCount")))));
-            }
+            if (card == null) continue;
             JSONObject teaser = card.optJSONObject("teaser");
             JSONObject teaserRenderer = teaser == null ? null : teaser.optJSONObject("simpleCardTeaserRenderer");
             String message = teaserRenderer == null ? "" : text(teaserRenderer.optJSONObject("message"));
-            if (message.isEmpty()) message = "Suggested: " + title;
+            JSONArray cues = card.optJSONArray("cueRanges");
+
+            Item item;
+            if (card.optJSONObject("content") != null) {
+                item = legacy(card.optJSONObject("content"));
+            } else {
+                boolean correction = corrections(card);
+                item = null;
+                if (!(correction && skipCorrections)) {
+                    int index = skipCorrections ? nextDescribed++ : i;
+                    if (described != null && index < described.length()) {
+                        item = described(child(described.optJSONObject(index), "compactInfocardRenderer"));
+                    }
+                    if (item == null && !correction) item = ownChannel(player, section, message);
+                }
+            }
+            if (item == null) continue;
+            Card.Content nativeContent = item.content();
+            if (message.isEmpty()) message = "Suggested: " + item.title;
             Card nativeCard = new Card()
                     .setTeaser(new Card.TeaserContainer().setTeaser(
                             new Card.TeaserContainer.TeaserRenderer().setMessage(formatted(message))))
@@ -89,6 +104,170 @@ final class InfoCards {
         }
         return collection.getCardCount() == 0 ? null
                 : new AndroidPlayerProto.Root.InfoCards().setCollection(collection);
+    }
+
+    private static final int VIDEO = 1;
+    private static final int PLAYLIST = 2;
+    private static final int CHANNEL = 3;
+
+    private static final class Item {
+        int type;
+        String title;
+        byte[] endpoint;
+        JSONObject images;
+        String byline = "";
+        /** Views of a video, size of a playlist, subscribers of a channel. */
+        String count = "";
+        String length = "";
+
+        Card.Content content() {
+            Card.Content content = new Card.Content();
+            if (type == VIDEO) {
+                content.setVideo(new VideoCard().setTitle(formatted(title)).setEndpoint(endpoint)
+                        .setThumbnail(thumbnails(images)).setChannel(formatted(byline))
+                        .setViews(formatted(count)).setLength(formatted(length)));
+            } else if (type == PLAYLIST) {
+                content.setPlaylist(new Card.Content.PlaylistCard().setTitle(formatted(title))
+                        .setEndpoint(endpoint).setThumbnail(thumbnails(images))
+                        .setChannel(formatted(byline)).setVideoCount(formatted(count)));
+            } else {
+                content.setChannel(new Card.Content.ChannelCard().setTitle(formatted(title))
+                        .setEndpoint(endpoint).setThumbnail(thumbnails(images))
+                        .setSubscribers(formatted(count)));
+            }
+            return content;
+        }
+    }
+
+    private static Item item(int type, String title, byte[] endpoint, JSONObject images) {
+        if (title.isEmpty() || endpoint == null) return null;
+        Item item = new Item();
+        item.type = type;
+        item.title = title;
+        item.endpoint = endpoint;
+        item.images = images;
+        return item;
+    }
+
+    /** Content carried by the player answer itself. */
+    private static Item legacy(JSONObject content) {
+        int type = VIDEO;
+        String prefix = "video";
+        JSONObject renderer = content.optJSONObject("videoInfoCardContentRenderer");
+        if (renderer == null) {
+            renderer = content.optJSONObject("playlistInfoCardContentRenderer");
+            type = PLAYLIST;
+            prefix = "playlist";
+        }
+        if (renderer == null) {
+            renderer = content.optJSONObject("channelInfoCardContentRenderer");
+            type = CHANNEL;
+            prefix = "channel";
+        }
+        if (renderer == null) return null;
+        byte[] endpoint = CreatorOverlays.endpoint(renderer.optJSONObject("action"));
+        if (endpoint == null) endpoint = CreatorOverlays.endpoint(renderer.optJSONObject("navigationEndpoint"));
+        Item item = item(type, text(renderer.optJSONObject(prefix + "Title")), endpoint,
+                renderer.optJSONObject(prefix + "Thumbnail"));
+        if (item == null) return null;
+        item.byline = text(renderer.optJSONObject("channelName"));
+        item.count = text(renderer.optJSONObject(type == VIDEO ? "viewCountText"
+                : type == PLAYLIST ? "videoCountText" : "channelSubscriberCount"));
+        item.length = text(renderer.optJSONObject("lengthString"));
+        return item;
+    }
+
+    /** One card of the description's list: a video, playlist, channel or link. */
+    private static Item described(JSONObject card) {
+        JSONObject content = child(card, "content");
+        if (content == null) return null;
+        String kind = "structuredDescriptionVideoLockupRenderer";
+        JSONObject lockup = content.optJSONObject(kind);
+        if (lockup == null) {
+            kind = "structuredDescriptionPlaylistLockupRenderer";
+            lockup = content.optJSONObject(kind);
+        }
+        if (lockup == null) lockup = content.optJSONObject("mediaLockupRenderer");
+        if (lockup == null) return null;
+        JSONObject navigation = lockup.optJSONObject("navigationEndpoint");
+        if (navigation == null) navigation = lockup.optJSONObject("endpoint");
+        JSONObject watch = child(navigation, "watchEndpoint");
+        byte[] endpoint = CreatorOverlays.endpoint(navigation);
+        int type = CHANNEL;
+        if (watch != null) {
+            type = !watch.optString("playlistId", "").isEmpty()
+                    && kind.contains("Playlist") ? PLAYLIST : VIDEO;
+        } else if (endpoint == null) {
+            endpoint = link(child(navigation, "urlEndpoint"));
+        }
+        JSONObject images = lockup.optJSONObject("thumbnail");
+        if (images == null) images = lockup.optJSONObject("thumbnailDetails");
+        Item item = item(type, text(lockup.optJSONObject("title")), endpoint, images);
+        if (item == null) return null;
+        item.byline = text(lockup.optJSONObject("shortBylineText"));
+        item.count = text(lockup.optJSONObject(type == VIDEO ? "metadataDetails"
+                : type == PLAYLIST ? "videoCountText" : "subtitle"));
+        item.length = text(lockup.optJSONObject("lengthText"));
+        return item;
+    }
+
+    /** A native link command, without YouTube's redirect page in front of the address. */
+    private static byte[] link(JSONObject endpoint) {
+        String url = endpoint == null ? "" : endpoint.optString("url", "");
+        if (url.startsWith("https://www.youtube.com/redirect?")) {
+            for (String part : url.substring(url.indexOf('?') + 1).split("&")) {
+                if (!part.startsWith("q=")) continue;
+                try {
+                    url = java.net.URLDecoder.decode(part.substring(2), "UTF-8");
+                } catch (Exception e) {
+                    return null;
+                }
+            }
+        }
+        if (!url.startsWith("http://") && !url.startsWith("https://")) return null;
+        ProtoWriter data = new ProtoWriter();
+        data.writeString(1, url);
+        ProtoWriter command = new ProtoWriter();
+        command.writeBytes(49679253, data.toByteArray());
+        return command.toByteArray();
+    }
+
+    /** The app draws no button without content, so an unknown card leads to the creator's channel. */
+    private static Item ownChannel(JSONObject player, JSONObject section, String message) {
+        JSONObject details = player.optJSONObject("videoDetails");
+        String id = details == null ? "" : details.optString("channelId", "");
+        if (id.isEmpty()) return null;
+        String author = details.optString("author", "");
+        ProtoWriter data = new ProtoWriter();
+        data.writeString(2, id);
+        ProtoWriter command = new ProtoWriter();
+        command.writeBytes(48687626, data.toByteArray());
+        return item(CHANNEL, author.isEmpty() ? message : author, command.toByteArray(),
+                child(section, "channelAvatar"));
+    }
+
+    private static JSONObject descriptionSection(JSONObject next) {
+        JSONArray panels = next == null ? null : next.optJSONArray("engagementPanels");
+        for (int i = 0; panels != null && i < panels.length(); i++) {
+            JSONObject description = child(child(child(panels.optJSONObject(i),
+                    "engagementPanelSectionListRenderer"), "content"), "structuredDescriptionContentRenderer");
+            JSONArray items = description == null ? null : description.optJSONArray("items");
+            for (int j = 0; items != null && j < items.length(); j++) {
+                JSONObject section = child(items.optJSONObject(j), "videoDescriptionInfocardsSectionRenderer");
+                if (section != null) return section;
+            }
+        }
+        return null;
+    }
+
+    private static boolean corrections(JSONObject card) {
+        JSONObject tap = child(child(child(card, "teaser"), "simpleCardTeaserRenderer"), "onTapCommand");
+        JSONObject panel = child(tap, "changeEngagementPanelVisibilityAction");
+        return panel != null && "engagement-panel-error-corrections".equals(panel.optString("targetId", ""));
+    }
+
+    private static JSONObject child(JSONObject object, String name) {
+        return object == null ? null : object.optJSONObject(name);
     }
 
     private static VideoCard.ThumbnailList thumbnails(JSONObject images) {

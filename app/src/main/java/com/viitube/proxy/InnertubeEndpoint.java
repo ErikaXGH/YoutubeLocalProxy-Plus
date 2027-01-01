@@ -667,11 +667,16 @@ public class InnertubeEndpoint implements Endpoint {
         return page;
     }
 
+    static final String SEARCH_PARAMS_SEPARATOR = "\u0001";
+
     /** Loads result pages until {@code endIndex} results are known. Caller holds the lock. */
     private static void loadSearchPages(String query, LoadedSearch loaded, int endIndex,
                                         Config config) throws Exception {
         if (loaded.loadedAt == 0) {
-            JSONObject response = post("search", InnertubeEndpoint.context(config).put("query", query), config);
+            String[] search = query.split(SEARCH_PARAMS_SEPARATOR, 2);
+            JSONObject payload = InnertubeEndpoint.context(config).put("query", search[0]);
+            if (search.length > 1) payload.put("params", search[1]);
+            JSONObject response = post("search", payload, config);
             loaded.estimatedResults = parseLong(response.optString("estimatedResults", ""));
             addSearchPage(response, loaded);
             loaded.loadedAt = System.currentTimeMillis();

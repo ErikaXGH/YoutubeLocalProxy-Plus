@@ -118,6 +118,9 @@ continue where the previous request stopped. Finished feeds are cached on disk:
 search 30 minutes, uploads and activity 10 minutes, playlists 15 minutes,
 channel playlists 30 minutes.
 
+On 14.38.53 the search filter button opens the app's own dialog: sort order, type, upload date,
+duration and feature chips, passed on to YouTube's search.
+
 Example endpoints:
 
 ```text
@@ -540,8 +543,11 @@ versions keep their existing settings.
 
 On versions 14 and 15, video, playlist and channel info cards use the native card button and animated,
 timed suggestion teaser when YouTube supplies card data. The creator's teaser text and timing are
-preserved; an omitted post-teaser icon duration does not discard the teaser. If a successful
-metadata player response omits compatible cards, the proxy also reads the signed-in watch page,
+preserved; an omitted post-teaser icon duration does not discard the teaser. Current YouTube player
+answers often carry only the teaser and timing, so card contents are read from the watch-next
+description list. Link cards open their address, and a card with unknown contents leads to the
+creator's channel. If a successful
+metadata player response omits cards, the proxy also reads the signed-in watch page,
 independently of seek-preview failures. Selecting a card opens its supplied watch or channel
 endpoint. On 14.38.53, channel end-screen popups include the native subscription control
 alongside the channel link. Watermarks are fetched separately when only end screens were returned,

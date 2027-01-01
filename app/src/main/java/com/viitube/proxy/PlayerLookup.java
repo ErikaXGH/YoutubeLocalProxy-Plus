@@ -280,7 +280,7 @@ public class PlayerLookup {
     static JSONObject fetchCreatorCards(String videoId, Config config) throws Exception {
         try {
             JSONObject player = fetchInfoCardPlayer(videoId, config);
-            if (InfoCards.fromPlayer(player) != null) return player;
+            if (InfoCards.hasCards(player)) return player;
         } catch (Exception e) {
             android.util.Log.w("PlayerLookup", "Creator card metadata lookup failed for " + videoId + ": " + e);
         }

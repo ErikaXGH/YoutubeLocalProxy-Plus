@@ -2701,13 +2701,21 @@ public class YoutubeiEndpoint implements Endpoint {
                                           String videoId, Config config, int version,
                                           boolean playable) {
         if ((version != 14 && version != 15) || !playable) return;
-        info.infoCards = InfoCards.fromPlayer(player);
-        if (info.infoCards == null) {
-            try {
-                info.infoCards = InfoCards.fromPlayer(PlayerLookup.fetchCreatorCards(videoId, config));
-            } catch (Exception e) {
-                android.util.Log.w(TAG, "Info card lookup failed for " + videoId + ": " + e);
+        try {
+            JSONObject source = InfoCards.hasCards(player)
+                    ? player : PlayerLookup.fetchCreatorCards(videoId, config);
+            JSONObject next = null;
+            if (InfoCards.needsContent(source)) {
+                try {
+                    next = InnertubeEndpoint.requestFast("next",
+                            InnertubeEndpoint.context(config).put("videoId", videoId), config);
+                } catch (Exception e) {
+                    android.util.Log.w(TAG, "Info card content lookup failed for " + videoId + ": " + e);
+                }
             }
+            info.infoCards = InfoCards.fromPlayer(source, next);
+        } catch (Exception e) {
+            android.util.Log.w(TAG, "Info card lookup failed for " + videoId + ": " + e);
         }
         if (info.infoCards == null) android.util.Log.i(TAG, "No compatible creator info cards for " + videoId);
     }
@@ -2804,9 +2812,17 @@ public class YoutubeiEndpoint implements Endpoint {
             // What is searched for is what the home feed is built out of later on.
             TasteProfile.get(context).rememberSearch(query);
         }
+        boolean filterMenu = !continuation && YoutubeiResponses.isClient143853();
+        List<String> filters = filterMenu ? SearchFilters.selected(body) : new ArrayList<String>();
+        byte[] upstream = SearchFilters.upstreamParams(filters);
+        if (upstream.length > 0) {
+            // Kept with the query, so that caches and continuations stay apart per selection.
+            query += InnertubeEndpoint.SEARCH_PARAMS_SEPARATOR
+                    + android.util.Base64.encodeToString(upstream, android.util.Base64.NO_WRAP);
+        }
         if (YoutubeiResponses.isClient143853()) AccountActions.refreshSubscriptions(config);
         String key = "search_" + query + "_" + offset + (continuation ? "_more" : "")
-                + (YoutubeiResponses.isClient143853() ? "_channel14v4_live2" : "")
+                + (YoutubeiResponses.isClient143853() ? "_channel14v4_live2_filters1" : "")
                 + (YoutubeiResponses.isClient143853() && YouTubeAuth.signedIn()
                     ? "_s" + AccountActions.subscriptionsVersion() : "");
         byte[] cached = cached(context, key, 30L * 60 * 1000);
@@ -2814,7 +2830,8 @@ public class YoutubeiEndpoint implements Endpoint {
         InnertubeEndpoint.SearchPage page = InnertubeEndpoint.searchPage(query, offset + 1, PAGE_SIZE,
                 config, context);
         boolean countsLoaded = true;
-        if (YoutubeiResponses.isClient143853()) {
+        // A channel-only search lists many; loading each one's uploads would take far too long.
+        if (YoutubeiResponses.isClient143853() && page.channels.size() <= 3) {
             for (InnertubeEndpoint.SearchChannel channel : page.channels) {
                 if (channel.videos.isEmpty()) {
                     try {
@@ -2839,6 +2856,12 @@ public class YoutubeiEndpoint implements Endpoint {
         long now = System.currentTimeMillis();
         byte[] answer = continuation ? YoutubeiResponses.searchContinuation(videos, now, next)
                 : YoutubeiResponses.search(videos, page.channels, page.playlists, now, next);
+        if (filterMenu) {
+            byte[] menu = SearchFilters.menu(filters);
+            byte[] combined = java.util.Arrays.copyOf(answer, answer.length + menu.length);
+            System.arraycopy(menu, 0, combined, answer.length, menu.length);
+            answer = combined;
+        }
         if (!videos.isEmpty() && countsLoaded) store(context, key, answer);
         return protobuf(answer);
     }

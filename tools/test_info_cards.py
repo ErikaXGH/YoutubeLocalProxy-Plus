@@ -168,6 +168,46 @@ class InfoCardsCheck {
         action = field(field(field(wire, 2), 62053166), 16);
         action = field(action, 48687626);
         check(action.readTag() == 18 && action.readString().equals("UCcreator"), "native channel action");
+
+        // The shape YouTube sends now: teaser and timing in the player, content in watch-next.
+        JSONObject bare = new JSONObject().put("cardRenderer", new JSONObject()
+                .put("teaser", new JSONObject().put("simpleCardTeaserRenderer",
+                        new JSONObject().put("message", txt("Watch this"))))
+                .put("cueRanges", new JSONArray().put(cue("0", "6000", "5000"))));
+        JSONObject current = player(new JSONArray().put(bare).put(bare))
+                .put("videoDetails", new JSONObject().put("channelId", "UCown").put("author", "Own"));
+        check(InfoCards.needsContent(current), "watch-next needed");
+        JSONObject lockup = new JSONObject().put("title", txt("Next video"))
+                .put("navigationEndpoint", new JSONObject().put("watchEndpoint",
+                        new JSONObject().put("videoId", "abcdefghijk")));
+        JSONObject linked = new JSONObject().put("title", txt("Shop")).put("endpoint",
+                new JSONObject().put("urlEndpoint", new JSONObject().put("url",
+                        "https://www.youtube.com/redirect?event=infocard&q=https%3A%2F%2Fexample.test%2Fa")));
+        JSONArray described = new JSONArray()
+                .put(compact("structuredDescriptionVideoLockupRenderer", lockup))
+                .put(compact("mediaLockupRenderer", linked));
+        JSONObject next = new JSONObject().put("engagementPanels", new JSONArray().put(new JSONObject()
+                .put("engagementPanelSectionListRenderer", new JSONObject().put("content", new JSONObject()
+                        .put("structuredDescriptionContentRenderer", new JSONObject().put("items",
+                                new JSONArray().put(new JSONObject().put(
+                                        "videoDescriptionInfocardsSectionRenderer",
+                                        new JSONObject().put("infocards", described)))))))));
+        collection = InfoCards.fromPlayer(current, next).getCollection();
+        check(collection.getCardCount() == 2 && collection.getCard(0).getCard().getContent().getVideo()
+                .getTitle().getSimpleText().equals("Next video"), "content from watch-next");
+        card = collection.getCard(1).getCard();
+        wire = new ProtoReader(card.toByteArray(), 0, card.toByteArray().length);
+        action = field(field(field(field(wire, 2), 62053166), 16), 49679253);
+        check(action.readTag() == 10 && action.readString().equals("https://example.test/a"), "link card");
+        card = InfoCards.fromPlayer(current, null).getCollection().getCard(0).getCard();
+        check(card.getContent().getChannel().getTitle().getSimpleText().equals("Own")
+                && card.getTeaser().getTeaser().getMessage().getSimpleText().equals("Watch this")
+                && card.getCueCount() == 1, "teaser kept without watch-next");
+    }
+
+    static JSONObject compact(String kind, JSONObject lockup) {
+        return new JSONObject().put("compactInfocardRenderer",
+                new JSONObject().put("content", new JSONObject().put(kind, lockup)));
     }
 }
 """
