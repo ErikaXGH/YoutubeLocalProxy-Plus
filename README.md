@@ -250,7 +250,8 @@ port, with the same data as the GData feeds:
 On 14.38.53, videos with music credits supplied by YouTube show a native **Music in
 this video** section below the description's category, separated by a short
 divider. It includes the available song, artist, album, writers and licensing
-details, plus the native **Learn more** link. Videos without credits do not show
+details, plus the native **Learn more** link. Music cards accept plain text,
+text runs and attributed text from YouTube. Videos without credits do not show
 the section; the proxy does not infer music from the title or category.
 
 The 14.38.53 search box receives native history suggestions with the clock icon
@@ -423,9 +424,8 @@ These apps ignore two of the messages the 2015-2016 apps used, so they are answe
   views"), the expanded subtitle (full view count and publish date), the buttons under the video
   (like with its count, dislike, share, add to), the channel row (`slimOwnerRenderer`, `119170535`, with avatar, name, subscriber
   count and subscribe button) and the description, which the app shows once the panel is
-  expanded with the arrow next to the title. On YouTube 14.38.53, decorative All, Related,
-  From creator and Recently uploaded chips replace the Up next heading and its Autoplay switch
-  above the related videos; they do not filter videos. No patched APK is needed for them.
+  expanded with the arrow next to the title. The related videos retain the native Up next
+  heading and Autoplay switch; watch filter chips are not added because they replace that row.
   The bells beside subscription buttons on the watch page, channel page, search and channel-tab
   cards are decorative and do not change notification settings.
 

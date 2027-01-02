@@ -3340,41 +3340,6 @@ final class YoutubeiResponses {
     }
 
     /**
-     * Adds the related videos shelf. On 14.38.53 its header is the chip cloud, which the app
-     * shows in place of the "Up next" title and Autoplay switch. The app drops a header of a
-     * shelf without videos, so the chips cannot have a shelf of their own.
-     */
-    private static void addRelatedShelf(
-            AndroidFullNextProto.Root.Contents.SingleColumnWatchNextResults
-                    .SingleColumnWatchNextResultsContents.Results results,
-            AndroidFullNextProto.ShelfRenderer related, String channelName) {
-        if (!isClient143853()) {
-            results.addContent(listEntry().addShelf(related));
-            return;
-        }
-        List<String> labels = new java.util.ArrayList<String>();
-        labels.add(tr("All"));
-        labels.add(tr("Related"));
-        if (channelName != null && !channelName.trim().isEmpty()) {
-            labels.add(tr("From") + " " + channelName);
-        }
-        labels.add(tr("Recently uploaded"));
-        com.viitube.proxy.proto.ProtoWriter cloud = new com.viitube.proxy.proto.ProtoWriter();
-        for (int i = 0; i < labels.size(); i++) {
-            com.viitube.proxy.proto.ProtoWriter chip = new com.viitube.proxy.proto.ProtoWriter();
-            chip.writeBytes(2, formattedBytes(labels.get(i)));
-            if (i == 0) chip.writeBool(9, true);
-            cloud.writeBytes(1, rawField(91394224, chip.toByteArray()));
-        }
-        com.viitube.proxy.proto.ProtoWriter relatedCloud = new com.viitube.proxy.proto.ProtoWriter();
-        relatedCloud.writeBytes(1, rawField(90823135, cloud.toByteArray()));
-        com.viitube.proxy.proto.ProtoWriter shelf = new com.viitube.proxy.proto.ProtoWriter();
-        shelf.writeRawBytes(related.toByteArray());
-        shelf.writeBytes(36, rawField(188360221, relatedCloud.toByteArray()));
-        results.addContent(listEntry().setRaw(rawField(51845067, shelf.toByteArray())));
-    }
-
-    /**
      * The watch page: video metadata, channel with subscribe button, related videos. Apps from
      * version 12 get the metadata as slimVideoMetadataRenderer: they still parse
      * videoMetadataRenderer but have no view for it, so with the older message their watch page
@@ -3444,7 +3409,7 @@ final class YoutubeiResponses {
         // what carries "Up next" and the app's own Autoplay switch above them; the older apps
         // get the plain section they have always had.
         if (clientMajorVersion >= AUTOPLAY_SWITCH_VERSION && !page.related.isEmpty()) {
-            addRelatedShelf(results, relatedShelf(page.related), video.channel);
+            results.addContent(listEntry().addShelf(relatedShelf(page.related)));
         } else {
             results.addContent(listEntry().addItemSectionRender(relatedSection(page.related)));
         }

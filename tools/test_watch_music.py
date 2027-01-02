@@ -21,6 +21,7 @@ import org.json.*;
 class WatchMusicCheck {
 """ + "\n".join(extract(s) for s in (
     "    private static List<String[]> musicMetadataRows(",
+    "    private static String musicCardText(",
     "    private static void addMusicMetadataRow(",
     "        private static void collectObjects(",
     "    private static String runs(",
@@ -64,7 +65,24 @@ class WatchMusicCheck {
             && cardRows.get(1)[1].equals("Card artist")
             && cardRows.get(2)[1].equals("Card album"), "music cards");
         shelf.put("header", new JSONObject().put("richListHeaderRenderer",
+            new JSONObject().put("title", new JSONObject().put("content", " Music "))));
+        JSONObject attributedCard = new JSONObject().put("videoAttributeViewModel",
+            new JSONObject().put("title", new JSONObject().put("content", " Attributed song "))
+                .put("subtitle", txt("Attributed artist")).put("secondarySubtitle", "Plain album"));
+        shelf.put("cards", new JSONArray().put(attributedCard));
+        cardRows = musicMetadataRows(new JSONObject().put("horizontalCardListRenderer", shelf));
+        check(cardRows.size() == 3 && cardRows.get(0)[1].equals("Attributed song")
+            && cardRows.get(1)[1].equals("Attributed artist")
+            && cardRows.get(2)[1].equals("Plain album"), "attributed header and mixed card text");
+        shelf.put("header", new JSONObject().put("richListHeaderRenderer",
+            new JSONObject().put("title", "Music")));
+        shelf.put("cards", new JSONArray().put(new JSONObject().put("videoAttributeViewModel",
+            new JSONObject().put("title", 42).put("subtitle", new JSONObject()))));
+        check(musicMetadataRows(new JSONObject().put("horizontalCardListRenderer", shelf))
+            .isEmpty(), "invalid card text is not shown as music credits");
+        shelf.put("header", new JSONObject().put("richListHeaderRenderer",
             new JSONObject().put("title", txt("Games"))));
+        shelf.put("cards", new JSONArray().put(card));
         check(musicMetadataRows(new JSONObject().put("horizontalCardListRenderer", shelf))
             .isEmpty(), "other card rows are not music");
         JSONObject modern = section(new JSONArray()

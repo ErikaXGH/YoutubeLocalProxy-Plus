@@ -1146,18 +1146,16 @@ public class InnertubeEndpoint implements Endpoint {
         for (JSONObject shelf : shelves) {
             JSONObject header = shelf.optJSONObject("header");
             JSONObject title = header == null ? null : header.optJSONObject("richListHeaderRenderer");
-            String heading = runs(title == null ? null : title.optJSONObject("title"));
+            String heading = musicCardText(title == null ? null : title.opt("title"));
             if (!"Music".equalsIgnoreCase(heading) && !"Muzyka".equalsIgnoreCase(heading)) continue;
             JSONArray cards = shelf.optJSONArray("cards");
             for (int i = 0; cards != null && i < cards.length(); i++) {
                 JSONObject card = cards.optJSONObject(i);
                 JSONObject song = card == null ? null : card.optJSONObject("videoAttributeViewModel");
                 if (song == null) continue;
-                JSONObject album = song.optJSONObject("secondarySubtitle");
-                addMusicMetadataRow(rows, "Song", song.optString("title", ""), true);
-                addMusicMetadataRow(rows, "Artist", song.optString("subtitle", ""), true);
-                addMusicMetadataRow(rows, "Album",
-                        album == null ? "" : album.optString("content", ""), true);
+                addMusicMetadataRow(rows, "Song", musicCardText(song.opt("title")), true);
+                addMusicMetadataRow(rows, "Artist", musicCardText(song.opt("subtitle")), true);
+                addMusicMetadataRow(rows, "Album", musicCardText(song.opt("secondarySubtitle")), true);
             }
         }
         if (!rows.isEmpty()) return rows;
@@ -1190,6 +1188,14 @@ public class InnertubeEndpoint implements Endpoint {
             }
         }
         return hasSong ? rows : new ArrayList<String[]>();
+    }
+
+    private static String musicCardText(Object value) {
+        if (value instanceof String) return ((String) value).trim();
+        if (!(value instanceof JSONObject)) return "";
+        JSONObject text = (JSONObject) value;
+        String label = runs(text).trim();
+        return label.isEmpty() ? text.optString("content", "").trim() : label;
     }
 
     private static void addMusicMetadataRow(List<String[]> rows, String rawLabel, String value,
