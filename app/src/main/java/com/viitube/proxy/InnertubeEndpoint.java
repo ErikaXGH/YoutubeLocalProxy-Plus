@@ -1140,6 +1140,26 @@ public class InnertubeEndpoint implements Endpoint {
                 }
             }
         }
+        // Newer watch pages list the songs as cards in a row headed "Music".
+        List<JSONObject> shelves = new ArrayList<JSONObject>();
+        if (rows.isEmpty()) collectObjects(response, "horizontalCardListRenderer", shelves, 16);
+        for (JSONObject shelf : shelves) {
+            JSONObject header = shelf.optJSONObject("header");
+            JSONObject title = header == null ? null : header.optJSONObject("richListHeaderRenderer");
+            String heading = runs(title == null ? null : title.optJSONObject("title"));
+            if (!"Music".equalsIgnoreCase(heading) && !"Muzyka".equalsIgnoreCase(heading)) continue;
+            JSONArray cards = shelf.optJSONArray("cards");
+            for (int i = 0; cards != null && i < cards.length(); i++) {
+                JSONObject card = cards.optJSONObject(i);
+                JSONObject song = card == null ? null : card.optJSONObject("videoAttributeViewModel");
+                if (song == null) continue;
+                JSONObject album = song.optJSONObject("secondarySubtitle");
+                addMusicMetadataRow(rows, "Song", song.optString("title", ""), true);
+                addMusicMetadataRow(rows, "Artist", song.optString("subtitle", ""), true);
+                addMusicMetadataRow(rows, "Album",
+                        album == null ? "" : album.optString("content", ""), true);
+            }
+        }
         if (!rows.isEmpty()) return rows;
 
         List<JSONObject> containers = new ArrayList<JSONObject>();

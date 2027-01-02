@@ -51,6 +51,22 @@ class WatchMusicCheck {
     }
     public static void main(String[] args) {
         check(musicMetadataRows(new JSONObject()).isEmpty(), "no music");
+        JSONObject card = new JSONObject().put("videoAttributeViewModel", new JSONObject()
+            .put("title", "Card song").put("subtitle", "Card artist")
+            .put("secondarySubtitle", new JSONObject().put("content", "Card album")));
+        JSONObject shelf = new JSONObject()
+            .put("header", new JSONObject().put("richListHeaderRenderer",
+                new JSONObject().put("title", txt("Music"))))
+            .put("cards", new JSONArray().put(card));
+        List<String[]> cardRows = musicMetadataRows(
+            new JSONObject().put("horizontalCardListRenderer", shelf));
+        check(cardRows.size() == 3 && cardRows.get(0)[1].equals("Card song")
+            && cardRows.get(1)[1].equals("Card artist")
+            && cardRows.get(2)[1].equals("Card album"), "music cards");
+        shelf.put("header", new JSONObject().put("richListHeaderRenderer",
+            new JSONObject().put("title", txt("Games"))));
+        check(musicMetadataRows(new JSONObject().put("horizontalCardListRenderer", shelf))
+            .isEmpty(), "other card rows are not music");
         JSONObject modern = section(new JSONArray()
             .put(info("Song", "Short title", "Full song title"))
             .put(info("Artist", "  Artist  ", ""))

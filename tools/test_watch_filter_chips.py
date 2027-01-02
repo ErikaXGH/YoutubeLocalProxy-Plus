@@ -29,7 +29,7 @@ class WatchFilterChipsCheck {
     "    private static byte[] rawField(",
     "    private static byte[] formattedBytes(",
     "    private static AndroidFullNextProto.Root.Contents.SingleColumnWatchNextResults\n            .SingleColumnWatchNextResultsContents.Results.ResultsContents listEntry()",
-    "    private static void addWatchFilterChips(",
+    "    private static void addRelatedShelf(",
 )) + """
     static void check(boolean value, String message) {
         if (!value) throw new AssertionError(message);
@@ -51,18 +51,16 @@ class WatchFilterChipsCheck {
                 .SingleColumnWatchNextResultsContents.Results results =
                 new AndroidFullNextProto.Root.Contents.SingleColumnWatchNextResults
                         .SingleColumnWatchNextResultsContents.Results();
-        addWatchFilterChips(results, channel);
-        results.addContent(listEntry().addShelf(new AndroidFullNextProto.ShelfRenderer()));
+        AndroidFullNextProto.TextRuns title = new AndroidFullNextProto.TextRuns();
+        addRelatedShelf(results, new AndroidFullNextProto.ShelfRenderer().setTitle(title), channel);
         return results;
     }
     static void chips(String channel, String[] labels) throws Exception {
         byte[] bytes = results(channel).toByteArray();
         ProtoReader results = new ProtoReader(bytes, 0, bytes.length);
         ProtoReader chipShelf = field(field(results, 1), 51845067);
-        check(field(field(chipShelf, 5), 51431404) != null, "horizontal shelf contents");
-        check(chipShelf.readTag() == (23 << 3) && chipShelf.readInt32() == 1,
-                "shelf header enabled");
-        ProtoReader cloud = field(field(field(chipShelf, 39), 188360221), 1);
+        check(field(chipShelf, 1) != null, "chips are on the related shelf itself");
+        ProtoReader cloud = field(field(field(chipShelf, 36), 188360221), 1);
         cloud = field(cloud, 90823135);
         check(cloud != null, "chip cloud above shelf");
         for (int i = 0; i < labels.length; i++) {
@@ -85,7 +83,7 @@ class WatchFilterChipsCheck {
             check(selected == (i == 0), "only All selected");
         }
         check(!cloud.hasMore(), "no extra chips");
-        check(field(field(results, 1), 51845067) != null, "related shelf preserved");
+        check(field(results, 1) == null, "no separate chip shelf");
     }
     public static void main(String[] args) throws Exception {
         setClientVersion(14, "14.38.53");

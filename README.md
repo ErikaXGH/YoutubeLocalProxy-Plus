@@ -424,7 +424,8 @@ These apps ignore two of the messages the 2015-2016 apps used, so they are answe
   (like with its count, dislike, share, add to), the channel row (`slimOwnerRenderer`, `119170535`, with avatar, name, subscriber
   count and subscribe button) and the description, which the app shows once the panel is
   expanded with the arrow next to the title. On YouTube 14.38.53, decorative All, Related,
-  From creator and Recently uploaded chips appear above Up next; they do not filter videos.
+  From creator and Recently uploaded chips replace the Up next heading and its Autoplay switch
+  above the related videos; they do not filter videos. No patched APK is needed for them.
   The bells beside subscription buttons on the watch page, channel page, search and channel-tab
   cards are decorative and do not change notification settings.
 
@@ -563,9 +564,9 @@ fallback does not report speed or VR capabilities, even when their menu flags ar
 Compatible equirectangular 360 videos also receive the native "Watch in VR" eligibility setting.
 YouTube opens its built-in viewer;
 the APK includes this item only in its fullscreen settings menu, not its inline/portrait menu.
-VR availability still requires a gyroscope and compatible playback support. Neither menu has
-been verified on a device. Live videos keep their existing speed behavior, and other client
-versions keep their existing settings.
+**In practice neither item appears:** the app offers them only in its adaptive player, while
+the proxy's single-file streams use the basic one. Live videos keep their existing speed
+behavior, and other client versions keep their existing settings.
 
 On versions 14 and 15, video, playlist and channel info cards use the native card button and animated,
 timed suggestion teaser when YouTube supplies card data. The teaser reads "Suggested: " followed by

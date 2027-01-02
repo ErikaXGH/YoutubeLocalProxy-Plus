@@ -3339,11 +3339,19 @@ final class YoutubeiResponses {
                                 .setToggledText(nextRuns(tr("Autoplay")))));
     }
 
-    /** The watch page accepts related chips only as the header of a horizontal shelf. */
-    private static void addWatchFilterChips(
+    /**
+     * Adds the related videos shelf. On 14.38.53 its header is the chip cloud, which the app
+     * shows in place of the "Up next" title and Autoplay switch. The app drops a header of a
+     * shelf without videos, so the chips cannot have a shelf of their own.
+     */
+    private static void addRelatedShelf(
             AndroidFullNextProto.Root.Contents.SingleColumnWatchNextResults
-                    .SingleColumnWatchNextResultsContents.Results results, String channelName) {
-        if (!isClient143853()) return;
+                    .SingleColumnWatchNextResultsContents.Results results,
+            AndroidFullNextProto.ShelfRenderer related, String channelName) {
+        if (!isClient143853()) {
+            results.addContent(listEntry().addShelf(related));
+            return;
+        }
         List<String> labels = new java.util.ArrayList<String>();
         labels.add(tr("All"));
         labels.add(tr("Related"));
@@ -3361,9 +3369,8 @@ final class YoutubeiResponses {
         com.viitube.proxy.proto.ProtoWriter relatedCloud = new com.viitube.proxy.proto.ProtoWriter();
         relatedCloud.writeBytes(1, rawField(90823135, cloud.toByteArray()));
         com.viitube.proxy.proto.ProtoWriter shelf = new com.viitube.proxy.proto.ProtoWriter();
-        shelf.writeBytes(5, rawField(51431404, new byte[0]));
-        shelf.writeBool(23, true);
-        shelf.writeBytes(39, rawField(188360221, relatedCloud.toByteArray()));
+        shelf.writeRawBytes(related.toByteArray());
+        shelf.writeBytes(36, rawField(188360221, relatedCloud.toByteArray()));
         results.addContent(listEntry().setRaw(rawField(51845067, shelf.toByteArray())));
     }
 
@@ -3437,8 +3444,7 @@ final class YoutubeiResponses {
         // what carries "Up next" and the app's own Autoplay switch above them; the older apps
         // get the plain section they have always had.
         if (clientMajorVersion >= AUTOPLAY_SWITCH_VERSION && !page.related.isEmpty()) {
-            addWatchFilterChips(results, video.channel);
-            results.addContent(listEntry().addShelf(relatedShelf(page.related)));
+            addRelatedShelf(results, relatedShelf(page.related), video.channel);
         } else {
             results.addContent(listEntry().addItemSectionRender(relatedSection(page.related)));
         }
