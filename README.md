@@ -253,7 +253,11 @@ divider. It includes the available song, artist, album, writers and licensing
 details, plus the native **Learn more** link. Music cards accept plain text,
 text runs and attributed text from YouTube, including the newer music-attributes
 section and album-cover hero cards. Album cards supply the album and artist,
-not an inferred song title. Videos without credits do not show
+not an inferred song title. Missing song and licensing credits trigger a bounded
+native-client lookup; YouTube Music can supply the song for the exact video ID.
+Available rows appear as Song, Artist, Album, then Licensed to YouTube by.
+Licensing is shown only when YouTube supplies it, never guessed from the artist.
+Videos without credits do not show
 the section; the proxy does not infer music from the title or category.
 
 The 14.38.53 search box receives native history suggestions with the clock icon

@@ -1040,6 +1040,9 @@ public class InnertubeEndpoint implements Endpoint {
 
         JSONObject response = post("next", watchNextPayload(videoId, config), config);
         page.video.musicMetadataRows.addAll(musicMetadataRows(response));
+        Future<List<String[]>> music = needsMusicCredits(page.video.musicMetadataRows)
+                ? ENRICH_POOL.submit(() -> supplementalMusicCredits(videoId, config,
+                        !hasMusicCredit(page.video.musicMetadataRows, "Song"))) : null;
 
         JSONObject primary = firstObject(response, "videoPrimaryInfoRenderer");
         if (primary != null) {
@@ -1086,6 +1089,20 @@ public class InnertubeEndpoint implements Endpoint {
                 likes.get(2, TimeUnit.SECONDS).run();
             } catch (Exception e) {
                 android.util.Log.w("InnertubeEndpoint", "Likes unavailable for " + videoId + ": " + e);
+            }
+        }
+        if (music != null) {
+            try {
+                mergeMissingMusicCredits(page.video.musicMetadataRows, music.get(4, TimeUnit.SECONDS));
+            } catch (java.util.concurrent.TimeoutException e) {
+                music.cancel(true);
+                android.util.Log.w("InnertubeEndpoint", "Music credits timed out for " + videoId, e);
+            } catch (ExecutionException e) {
+                android.util.Log.w("InnertubeEndpoint", "Music credits unavailable for " + videoId, e);
+            } catch (InterruptedException e) {
+                music.cancel(true);
+                Thread.currentThread().interrupt();
+                android.util.Log.w("InnertubeEndpoint", "Music credits interrupted for " + videoId, e);
             }
         }
         if (page.video.thumbnail.isEmpty()) {
@@ -1193,10 +1210,10 @@ public class InnertubeEndpoint implements Endpoint {
                 if (!duplicate) addMusicMetadataRow(rows, label, value, true);
             }
         }
-        if (hasMusicSection) return rows;
         boolean hasAlbumCard = !rows.isEmpty();
 
         List<JSONObject> containers = new ArrayList<JSONObject>();
+        List<String[]> legacyCredits = new ArrayList<String[]>();
         collectObjects(response, "metadataRowContainerRenderer", containers, 16);
         for (JSONObject container : containers) {
             JSONArray legacyRows = container.optJSONArray("rows");
@@ -1212,9 +1229,11 @@ public class InnertubeEndpoint implements Endpoint {
                     if (value.length() > 0) value.append("; ");
                     value.append(part);
                 }
-                addMusicMetadataRow(rows, runs(row.optJSONObject("title")), value.toString(), false);
+                addMusicMetadataRow(legacyCredits, runs(row.optJSONObject("title")), value.toString(), false);
             }
         }
+        if (hasMusicSection || hasAlbumCard) mergeMissingMusicCredits(rows, legacyCredits);
+        else rows.addAll(legacyCredits);
 
         boolean hasSong = false;
         for (String[] row : rows) {
@@ -1223,7 +1242,59 @@ public class InnertubeEndpoint implements Endpoint {
                 break;
             }
         }
-        return hasSong || hasAlbumCard ? rows : new ArrayList<String[]>();
+        return hasSong || hasAlbumCard || hasMusicSection ? rows : new ArrayList<String[]>();
+    }
+
+    private static boolean hasMusicCredit(List<String[]> rows, String label) {
+        for (String[] row : rows) if (label.equals(row[0])) return true;
+        return false;
+    }
+
+    private static boolean needsMusicCredits(List<String[]> rows) {
+        return !rows.isEmpty() && (!hasMusicCredit(rows, "Song")
+                || !hasMusicCredit(rows, "Licensed to YouTube by"));
+    }
+
+    private static void mergeMissingMusicCredits(List<String[]> rows, List<String[]> additional) {
+        java.util.Set<String> present = new java.util.HashSet<String>();
+        for (String[] row : rows) present.add(row[0]);
+        for (String[] row : additional) {
+            if (!present.contains(row[0])) {
+                boolean duplicate = false;
+                for (String[] existing : rows) {
+                    if (row[0].equals(existing[0]) && row[1].equals(existing[1])) duplicate = true;
+                }
+                if (!duplicate) rows.add(row);
+            }
+        }
+    }
+
+    private static List<String[]> supplementalMusicCredits(String videoId, Config config,
+                                                          boolean lookupSong) {
+        List<String[]> rows = new ArrayList<String[]>();
+        try {
+            JSONObject payload = watchNextPayload(videoId, config);
+            payload.getJSONObject("context").put("client", new JSONObject()
+                    .put("clientName", "ANDROID").put("clientVersion", "21.29.366")
+                    .put("hl", hl(config)).put("gl", config.getString("gl", "PL"))
+                    .put("platform", "MOBILE").put("osName", "Android").put("osVersion", "14"));
+            rows.addAll(musicMetadataRows(post("next", payload, config,
+                    "com.google.android.youtube/21.29.366 (Linux; U; Android 14) gzip", 2000, 3000)));
+        } catch (IOException | JSONException e) {
+            android.util.Log.w("InnertubeEndpoint", "Native music credits unavailable for " + videoId, e);
+        }
+        if (lookupSong && !hasMusicCredit(rows, "Song") && !Thread.currentThread().isInterrupted()) {
+            for (MusicSearch.Track track : MusicSearch.radio(videoId, config)) {
+                if (!videoId.equals(track.videoId)) continue;
+                List<String[]> trackRows = new ArrayList<String[]>();
+                addMusicMetadataRow(trackRows, "Song", track.title, true);
+                addMusicMetadataRow(trackRows, "Artist", track.artist, true);
+                addMusicMetadataRow(trackRows, "Album", track.album, true);
+                mergeMissingMusicCredits(rows, trackRows);
+                break;
+            }
+        }
+        return rows;
     }
 
     private static void addMusicAttributeRows(List<String[]> rows, JSONObject song) {

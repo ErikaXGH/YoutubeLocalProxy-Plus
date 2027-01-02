@@ -4285,6 +4285,14 @@ final class YoutubeiResponses {
             if (row != null && row.length >= 2 && row[0] != null && !row[0].trim().isEmpty()
                     && row[1] != null && !row[1].trim().isEmpty()) validMusic.add(row);
         }
+        final List<String> musicOrder = java.util.Arrays.asList(
+                "Song", "Artist", "Album", "Licensed to YouTube by");
+        java.util.Collections.sort(validMusic, (first, second) -> {
+            int firstIndex = musicOrder.indexOf(first[0].trim());
+            int secondIndex = musicOrder.indexOf(second[0].trim());
+            return Integer.compare(firstIndex < 0 ? musicOrder.size() : firstIndex,
+                    secondIndex < 0 ? musicOrder.size() : secondIndex);
+        });
         boolean hasRows = false;
         if (category != null && !category.trim().isEmpty()) {
             container.writeBytes(1, metadataRow(tr("Category"), category.trim(), true,

@@ -47,10 +47,12 @@ class WatchCategoryCheck {
         check(categoryMetadataRows(null) == null, "null category");
         check(categoryMetadataRows("  ") == null, "empty category");
         java.util.List<String[]> music = Arrays.asList(
-            new String[]{"Song", "Born Under A Bad Sign (Live)"},
+            new String[]{"Album", "Live album"},
+            new String[]{"Licensed to YouTube by", "WMG"},
             new String[]{"Artist", "Gary Clark Jr., Booker T. Jones, John Mayer"},
-            new String[]{"Licensed to YouTube by", "WMG"});
+            new String[]{"Song", "Born Under A Bad Sign (Live)"});
         byte[] rows = watchMetadataRows("Music", music);
+        check(music.get(0)[0].equals("Album"), "rendering does not reorder the source credits");
         AndroidFullNextProto.SlimVideoMetadataRenderer slim =
             new AndroidFullNextProto.SlimVideoMetadataRenderer().setMetadataRows(rows);
         byte[] encoded = slim.toByteArray();
@@ -93,6 +95,11 @@ class WatchCategoryCheck {
         ProtoReader artistValue = field(field(artist, 2), 1);
         check(artistValue.readTag() == 10 && artistValue.readString().equals(
             "Gary Clark Jr., Booker T. Jones, John Mayer"), "complete artist credit");
+        ProtoReader album = field(field(container, 1), 71300886);
+        ProtoReader albumLabel = field(field(album, 1), 1);
+        check(albumLabel.readTag() == 10 && albumLabel.readString().equals("Album"), "album label");
+        ProtoReader albumValue = field(field(album, 2), 1);
+        check(albumValue.readTag() == 10 && albumValue.readString().equals("Live album"), "album title");
         ProtoReader license = field(field(container, 1), 71300886);
         ProtoReader licenseLabel = field(field(license, 1), 1);
         check(licenseLabel.readTag() == 10

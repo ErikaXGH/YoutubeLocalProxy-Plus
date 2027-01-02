@@ -17,10 +17,38 @@ def extract(signature):
 assert "page.video.musicMetadataRows.addAll(musicMetadataRows(response));" in source
 java = """
 import java.util.*;
+import java.io.IOException;
 import org.json.*;
 class WatchMusicCheck {
+    static class Config {
+        String getString(String key, String fallback) { return fallback; }
+    }
+    static class MusicSearch {
+        static class Track {
+            String videoId, title, artist, album;
+            Track(String id) {
+                videoId = id; title = "Never Gonna Give You Up";
+                artist = "Rick Astley"; album = "Whenever You Need Somebody";
+            }
+        }
+        static List<Track> tracks = new ArrayList<Track>();
+        static List<Track> radio(String id, Config config) { return tracks; }
+    }
+    static JSONObject nativeCredits = new JSONObject();
+    static String hl(Config config) { return "en"; }
+    static JSONObject watchNextPayload(String id, Config config) {
+        return new JSONObject().put("context", new JSONObject());
+    }
+    static JSONObject post(String endpoint, JSONObject payload, Config config,
+            String agent, int connect, int read) throws java.io.IOException, JSONException {
+        return nativeCredits;
+    }
 """ + "\n".join(extract(s) for s in (
     "    private static List<String[]> musicMetadataRows(",
+    "    private static boolean hasMusicCredit(",
+    "    private static boolean needsMusicCredits(",
+    "    private static void mergeMissingMusicCredits(",
+    "    private static List<String[]> supplementalMusicCredits(",
     "    private static void addMusicAttributeRows(",
     "    private static JSONArray musicCardMetadataRows(",
     "    private static String musicCardText(",
@@ -181,9 +209,38 @@ class WatchMusicCheck {
             "legacy music, complete licensing and deduplication");
         JSONObject albumWithLegacy = new JSONObject().put("album", hero).put("credits", old);
         rows = musicMetadataRows(albumWithLegacy);
-        check(rows.size() == 5 && rows.get(2)[0].equals("Song")
-            && rows.get(4)[0].equals("Licensed to YouTube by"),
+        check(rows.size() == 4 && rows.get(2)[0].equals("Song")
+            && rows.get(3)[0].equals("Licensed to YouTube by"),
             "album cards do not hide legacy song or licensing credits");
+        JSONObject musicWithLicense = new JSONObject()
+            .put("music", new JSONObject().put("horizontalCardListRenderer", new JSONObject()
+                .put("header", new JSONObject().put("richListHeaderRenderer",
+                    new JSONObject().put("title", "Music")))
+                .put("cards", new JSONArray().put(card))))
+            .put("credits", old);
+        rows = musicMetadataRows(musicWithLicense);
+        check(rows.size() == 4 && rows.get(3)[0].equals("Licensed to YouTube by"),
+            "legacy licensing fills a modern music card without replacing its song");
+        check(!needsMusicCredits(rows) && !needsMusicCredits(new ArrayList<String[]>()),
+            "complete credits and non-music videos need no extra request");
+        rows = musicMetadataRows(hero);
+        check(needsMusicCredits(rows), "album-only credits require song and licensing lookup");
+        nativeCredits = section(new JSONArray()
+            .put(info("Licensed to YouTube by", "Sony Music; Publishers", "")));
+        MusicSearch.tracks = Arrays.asList(new MusicSearch.Track("unrelated"),
+            new MusicSearch.Track("dQw4w9WgXcQ"));
+        mergeMissingMusicCredits(rows, supplementalMusicCredits("dQw4w9WgXcQ", new Config(), true));
+        check(rows.size() == 4 && rows.get(0)[0].equals("Album")
+            && rows.get(0)[1].equals("Whenever You Need Somebody")
+            && hasMusicCredit(rows, "Song") && hasMusicCredit(rows, "Licensed to YouTube by"),
+            "exact-video song and native licensing supplement, not rename, the album");
+        check(rows.get(2)[1].equals("Sony Music; Publishers")
+            && rows.get(3)[1].equals("Never Gonna Give You Up"),
+            "complete licensing credit and actual song title retained");
+        MusicSearch.tracks = Arrays.asList(new MusicSearch.Track("unrelated"));
+        nativeCredits = new JSONObject();
+        check(supplementalMusicCredits("dQw4w9WgXcQ", new Config(), true).isEmpty(),
+            "related tracks are never used as the watched video's music credits");
         check(musicMetadataRows(new JSONObject().put("metadataRowContainerRenderer",
             new JSONObject().put("rows", new JSONArray().put(legacy("Category", "Music")))))
             .isEmpty(), "music category alone is not a credit");
@@ -206,6 +263,11 @@ public class JSONObject {
     public Iterator<String> keys() { return values.keySet().iterator(); }
     public JSONObject optJSONObject(String k) {
         Object v = opt(k); return v instanceof JSONObject ? (JSONObject) v : null;
+    }
+    public JSONObject getJSONObject(String k) throws JSONException {
+        JSONObject v = optJSONObject(k);
+        if (v == null) throw new JSONException();
+        return v;
     }
     public JSONArray optJSONArray(String k) {
         Object v = opt(k); return v instanceof JSONArray ? (JSONArray) v : null;
@@ -233,7 +295,12 @@ with tempfile.TemporaryDirectory() as directory:
     directory = Path(directory)
     files = []
     for name, text in (("WatchMusicCheck.java", java), ("org/json/JSONObject.java", object_stub),
-                       ("org/json/JSONArray.java", array_stub)):
+                       ("org/json/JSONArray.java", array_stub),
+                       ("org/json/JSONException.java",
+                        "package org.json; public class JSONException extends Exception {}"),
+                       ("android/util/Log.java",
+                        "package android.util; public class Log { "
+                        "public static int w(String tag, String message, Throwable e) { return 0; }}")):
         path = directory / name
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(text)
