@@ -193,6 +193,7 @@ public class CaptionsEndpoint implements Endpoint {
                 "application/atom+xml; charset=utf-8", out.toString());
     }
 
+    private static final int CAPTION_WIDTH = 42;
     private static final java.util.regex.Pattern CUE = java.util.regex.Pattern
             .compile("<p\\b([^>]*)>(.*?)</p>", java.util.regex.Pattern.DOTALL);
     private static final java.util.regex.Pattern SEGMENT = java.util.regex.Pattern
@@ -204,7 +205,7 @@ public class CaptionsEndpoint implements Endpoint {
         String key = videoId + "_" + track.languageCode + "_" + track.kind + "_" + track.name
                 + (nativeAutoCaptionStyle ? "_native" : "");
         File cache = context == null
-                ? null : HttpClient.cacheFile(context.getCacheDir(), "captions_v4", key);
+                ? null : HttpClient.cacheFile(context.getCacheDir(), "captions_v5", key);
         if (cache != null && HttpClient.isFresh(cache, MAX_AGE_MS)) {
             try {
                 return HttpClient.readFile(cache);
@@ -215,8 +216,9 @@ public class CaptionsEndpoint implements Endpoint {
         try {
             String userAgent = config.getString("user_agent",
                     "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:102.0) Gecko/20100101 Firefox/102.0");
-            converted = toTranscript(HttpClient.getUrl(track.url, userAgent),
-                    nativeAutoCaptionStyle && "asr".equalsIgnoreCase(track.kind));
+            boolean rolling = nativeAutoCaptionStyle && "asr".equalsIgnoreCase(track.kind);
+            converted = toTranscript(HttpClient.getUrl(
+                    rolling ? wordTimedUrl(track.url) : track.url, userAgent), rolling);
         } catch (Exception e) {
             android.util.Log.w(TAG, "Subtitles of " + videoId + " (" + track.languageCode
                     + ") failed: " + e);
@@ -272,7 +274,13 @@ public class CaptionsEndpoint implements Endpoint {
         return out.append("</transcript>").toString();
     }
 
-    /** One line of an auto-generated track, with the moment each of its words is spoken. */
+    /** Without this YouTube may answer in a format that has whole sentences only. */
+    private static String wordTimedUrl(String url) {
+        if (url.matches(".*[?&]fmt=.*")) return url.replaceAll("([?&]fmt=)[^&]*", "$1srv3");
+        return url + (url.contains("?") ? "&" : "?") + "fmt=srv3";
+    }
+
+    /** One cue of an auto-generated track, with the moment each of its words is spoken. */
     private static class Line {
         long end;
         final List<Long> times = new ArrayList<>();
@@ -280,32 +288,57 @@ public class CaptionsEndpoint implements Endpoint {
     }
 
     /**
+     * Adds the words of one timed piece. Where YouTube gives one time for several words,
+     * they are paced evenly up to the next one, so they still appear one at a time.
+     */
+    private static void addWords(Line line, String piece, long start, long end) {
+        String[] words = piece.replace("&#10;", " ").trim().split("\\s+");
+        for (int i = 0; i < words.length; i++) {
+            if (words[i].isEmpty()) continue;
+            line.times.add(start + Math.max(0, end - start) * i / words.length);
+            line.words.add(words[i]);
+        }
+    }
+
+    /**
      * YouTube's roll-up captions, in the format 3 that 13.x and 14.x read themselves: a window
-     * anchored bottom left, the line being spoken growing word by word under the one before it.
-     * Every cue holds the whole window and ends where the next begins, so none are stacked.
+     * anchored bottom left with two rows, the lower one growing word by word. Every cue holds
+     * the whole window and ends where the next begins, so none are stacked.
      * Returns null when there are no cues to show.
      */
     private static String toRollingCaptions(String timedtext) {
-        List<Line> lines = new ArrayList<>();
+        List<String[]> cues = new ArrayList<>();
         java.util.regex.Matcher cue = CUE.matcher(timedtext);
         while (cue.find()) {
-            long start = attribute(cue.group(1), "t");
-            long duration = attribute(cue.group(1), "d");
-            if (start < 0) continue;
+            if (attribute(cue.group(1), "t") < 0) continue;
+            if (cue.group(2).replaceAll("<[^>]*>|&#10;", "").trim().isEmpty()) continue;
+            cues.add(new String[] {cue.group(1), cue.group(2)});
+        }
+        List<Line> lines = new ArrayList<>();
+        for (int i = 0; i < cues.size(); i++) {
+            long start = attribute(cues.get(i)[0], "t");
+            long duration = attribute(cues.get(i)[0], "d");
+            String body = cues.get(i)[1];
             Line line = new Line();
             line.end = start + (duration > 0 ? duration : 2000);
-            java.util.regex.Matcher segment = SEGMENT.matcher(cue.group(2));
+            long spokenBy = i + 1 < cues.size()
+                    ? Math.min(line.end, attribute(cues.get(i + 1)[0], "t")) : line.end;
+            List<String> pieces = new ArrayList<>();
+            List<Long> times = new ArrayList<>();
+            java.util.regex.Matcher segment = SEGMENT.matcher(body);
             while (segment.find()) {
-                String word = segment.group(2).replaceAll("<[^>]*>", "").trim();
-                if (word.isEmpty()) continue;
-                line.times.add(start + Math.max(0, attribute(segment.group(1), "t")));
-                line.words.add(word);
+                String piece = segment.group(2).replaceAll("<[^>]*>", "").trim();
+                if (piece.isEmpty()) continue;
+                pieces.add(piece);
+                times.add(start + Math.max(0, attribute(segment.group(1), "t")));
             }
-            if (line.words.isEmpty()) {
-                String text = cue.group(2).replaceAll("<[^>]*>", "").trim();
-                if (text.isEmpty()) continue;
-                line.times.add(start);
-                line.words.add(text);
+            if (pieces.isEmpty()) {
+                pieces.add(body.replaceAll("<[^>]*>", ""));
+                times.add(start);
+            }
+            for (int p = 0; p < pieces.size(); p++) {
+                addWords(line, pieces.get(p), times.get(p),
+                        p + 1 < pieces.size() ? times.get(p + 1) : spokenBy);
             }
             lines.add(line);
         }
@@ -313,22 +346,33 @@ public class CaptionsEndpoint implements Endpoint {
         StringBuilder out = new StringBuilder(Math.max(256, timedtext.length() * 2));
         out.append("<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<timedtext format=\"3\"><head>")
                 .append("<ws id=\"1\" ju=\"0\"/>")
-                .append("<wp id=\"1\" ap=\"6\" ah=\"5\" av=\"100\"/></head><body>");
-        Line previous = null;
-        String previousText = "";
+                .append("<wp id=\"1\" ap=\"6\" ah=\"0\" av=\"100\"/></head><body>");
+        String upper = "";
+        StringBuilder lower = new StringBuilder();
+        long shownUntil = 0;
         for (int i = 0; i < lines.size(); i++) {
             Line line = lines.get(i);
             long lineEnd = i + 1 < lines.size()
                     ? Math.min(line.end, lines.get(i + 1).times.get(0)) : line.end;
-            StringBuilder text = new StringBuilder();
+            // The window starts empty after a pause.
+            if (shownUntil < line.times.get(0)) {
+                upper = "";
+                lower.setLength(0);
+            }
+            shownUntil = line.end;
             for (int w = 0; w < line.words.size(); w++) {
                 String word = line.words.get(w);
-                if (w > 0 && "'\u2019-\u2011".indexOf(word.charAt(0)) < 0
-                        && !word.startsWith("&#39;") && !word.startsWith("&apos;")) {
-                    text.append(' ');
+                boolean joined = "'\u2019-\u2011".indexOf(word.charAt(0)) >= 0
+                        || word.startsWith("&#39;") || word.startsWith("&apos;");
+                // Each cue of YouTube's is a line of its own, and a long one wraps.
+                if (lower.length() > 0 && !joined
+                        && (w == 0 || lower.length() + word.length() >= CAPTION_WIDTH)) {
+                    upper = lower.toString();
+                    lower.setLength(0);
                 }
+                if (lower.length() > 0 && !joined) lower.append(' ');
                 // The app reads the cue as HTML, so these have to stay escaped once more.
-                text.append(word.replace("&amp;", "&amp;amp;").replace("&lt;", "&amp;lt;")
+                lower.append(word.replace("&amp;", "&amp;amp;").replace("&lt;", "&amp;lt;")
                         .replace("&gt;", "&amp;gt;"));
                 long start = line.times.get(w);
                 long end = w + 1 < line.words.size()
@@ -336,14 +380,9 @@ public class CaptionsEndpoint implements Endpoint {
                 if (end <= start) continue;
                 out.append("<p t=\"").append(start).append("\" d=\"").append(end - start)
                         .append("\" wp=\"1\" ws=\"1\">");
-                // The line before stays on top unless there was a pause since it left.
-                if (previous != null && previous.end >= line.times.get(0)) {
-                    out.append(previousText).append('\n');
-                }
-                out.append(text).append("</p>");
+                if (!upper.isEmpty()) out.append(upper).append('\n');
+                out.append(lower).append("</p>");
             }
-            previous = line;
-            previousText = text.toString();
         }
         return out.append("</body></timedtext>").toString();
     }

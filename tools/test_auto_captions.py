@@ -8,7 +8,7 @@ import tempfile
 root = Path(__file__).resolve().parents[1]
 source = (root / "app/src/main/java/com/viitube/proxy/CaptionsEndpoint.java").read_text()
 assert '"asr".equalsIgnoreCase(track.kind)' in source
-assert '"captions_v4"' in source
+assert '"captions_v5"' in source
 
 
 def extract(signature):
@@ -16,7 +16,7 @@ def extract(signature):
     return source[start:source.index("\n    }", start) + len("\n    }")]
 
 
-patterns = source[source.index("    private static final java.util.regex.Pattern CUE"):]
+patterns = source[source.index("    private static final int CAPTION_WIDTH"):]
 patterns = patterns[:patterns.index("\n\n")]
 
 java = """
@@ -32,7 +32,9 @@ class AutoCaptionsCheck {
 """ + patterns + "\n" + "\n".join(extract(signature) for signature in (
     "    static String toTranscript(String timedtext) {",
     "    static String toTranscript(String timedtext, boolean nativeAutoCaptionStyle) {",
+    "    private static String wordTimedUrl(",
     "    private static class Line {",
+    "    private static void addWords(",
     "    private static String toRollingCaptions(",
     "    private static boolean nativeAutoCaptionVersion(",
     "    private static long attribute(",
@@ -78,6 +80,25 @@ class AutoCaptionsCheck {
         };
         check(automatic.split("<p ").length == cues.length + 1, "one cue per word");
         for (String cue : cues) check(automatic.contains(cue), "missing " + cue);
+
+        // Two-row sentences with no word times: one word at a time, never over two rows.
+        String sentences = toTranscript("<timedtext format=\\"3\\"><body>"
+            + "<p t=\\"0\\" d=\\"5000\\">Does more frames equal better animation?\\n"
+            + "I&#39;m sure you&#39;ve probably thought about</p>"
+            + "<p t=\\"4000\\" d=\\"5000\\">this or you&#39;re curious, but there&#39;s only\\n"
+            + "one way to find out. So, in this video</p></body></timedtext>", true);
+        java.util.regex.Matcher shown = CUE.matcher(sentences);
+        int count = 0;
+        while (shown.find()) {
+            count++;
+            check(shown.group(2).split("\\n").length <= 2, "two rows: " + shown.group(2));
+        }
+        check(count == 28, "a cue for every word, got " + count);
+        check(sentences.contains(">Does</p>") && sentences.contains(">Does more</p>"),
+              "words are added one by one");
+        check(wordTimedUrl("http://y/t?v=a").equals("http://y/t?v=a&fmt=srv3")
+              && wordTimedUrl("http://y/t?fmt=srv1&v=a").equals("http://y/t?fmt=srv3&v=a"),
+              "word-timed format is asked for");
 
         String uploaded = toTranscript("<timedtext><body><p t=\\"1000\\" d=\\"1500\\">"
             + "a full sentence</p></body></timedtext>", false);

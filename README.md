@@ -716,8 +716,8 @@ and the apps read `<transcript><text start="1.36" dur="1.68">` (`/transcript/tex
 parser, class `abar`), so the cues are turned around here, the words an automatic track splits
 into `<s>` pieces are put back into one line, and the result is kept on the phone for a day. For
 13.x and 14.x, auto-generated tracks are instead served as format 3, which their parser reads
-itself: bottom-left roll-up captions where each word appears as it is spoken, under the previous
-line. The
+itself: two bottom-left rows where each word appears as it is spoken. YouTube is asked for
+`fmt=srv3`, and words it gives no time of their own are paced evenly. The
 same tracks are also served as the GData caption feed for the older apps. The tracks go with
 the audio track they belong to (field 2 of the tracklist, with the places of the subtitle tracks
 in it): the app reads the subtitles of a video out of that one, and a tracklist without it is a
