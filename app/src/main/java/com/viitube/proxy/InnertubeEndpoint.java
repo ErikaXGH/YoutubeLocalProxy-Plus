@@ -1353,7 +1353,7 @@ public class InnertubeEndpoint implements Endpoint {
         rows.add(new String[]{label, value.trim()});
     }
 
-    private static JSONObject watchNextPayload(String videoId, Config config) throws Exception {
+    private static JSONObject watchNextPayload(String videoId, Config config) throws JSONException {
         JSONObject payload = InnertubeEndpoint.context(config)
                 .put("videoId", videoId)
                 .put("autonavState", "STATE_OFF")

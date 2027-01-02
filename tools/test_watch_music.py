@@ -36,7 +36,7 @@ class WatchMusicCheck {
     }
     static JSONObject nativeCredits = new JSONObject();
     static String hl(Config config) { return "en"; }
-    static JSONObject watchNextPayload(String id, Config config) {
+    static JSONObject watchNextPayload(String id, Config config) throws JSONException {
         return new JSONObject().put("context", new JSONObject());
     }
     static JSONObject post(String endpoint, JSONObject payload, Config config,
