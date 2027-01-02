@@ -99,6 +99,8 @@ class StoryboardLookupCheck {
     "    private static boolean playable(JSONObject player) {",
     "    static JSONObject fetchCreatorCards(String videoId, Config config) throws Exception {",
     "    static JSONObject watchPagePlayer(String html) throws Exception {",
+    "    static String miniplayerMode(JSONObject player) {",
+    "    static boolean madeForKids(String videoId, Config config, JSONObject player) {",
 )) + """
     }
     static class InfoCards {
@@ -123,7 +125,27 @@ class StoryboardLookupCheck {
         return new JSONObject().put("playabilityStatus", playableStatus()).put("storyboards", new JSONObject().put("playerStoryboardSpecRenderer",
                 new JSONObject().put("spec", spec)));
     }
+    static JSONObject miniplayer(String mode) {
+        return new JSONObject().put("status", "OK").put("miniplayer", new JSONObject()
+                .put("miniplayerRenderer", new JSONObject().put("playbackMode", mode)));
+    }
+    static void checkMadeForKids() {
+        Config config = new Config();
+        JSONObject kids = new JSONObject().put("playabilityStatus", miniplayer("PLAYBACK_MODE_PAUSED_ONLY"));
+        JSONObject ordinary = new JSONObject().put("playabilityStatus", miniplayer("PLAYBACK_MODE_ALLOW"));
+        InnertubeEndpoint.fail = false;
+        InnertubeEndpoint.answer = kids;
+        int calls = InnertubeEndpoint.calls;
+        check(!PlayerLookup.madeForKids("v", config, ordinary) && InnertubeEndpoint.calls == calls,
+                "an answered mode needs no lookup");
+        check(PlayerLookup.madeForKids("v", config, new JSONObject()), "watch player says made for kids");
+        InnertubeEndpoint.fail = true;
+        check(!PlayerLookup.madeForKids("v", config, null), "failed lookup is not made for kids");
+    }
     public static void main(String[] args) throws Exception {
+        checkMadeForKids();
+        InnertubeEndpoint.fail = false;
+        InnertubeEndpoint.calls = 0;
         PlayerLookup.page = new JSONObject();
         check(PlayerLookup.watchPagePlayer("no player") == null, "missing player assignment");
         for (String assignment : new String[] {

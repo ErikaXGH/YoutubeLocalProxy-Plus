@@ -20,6 +20,7 @@ java = """
 import com.viitube.proxy.proto.*;
 class PlayerSpeedCheck {
     static String hqThumbnail(String id) { return "https://example.com/" + id; }
+    static byte[] pausedOnlyMiniplayer() { return new byte[] {8, 4}; }
 """ + "\n".join(extract(s) for s in (
     "    static final class PlayerInfo {",
     "    static final class CaptionTrack {",
@@ -104,6 +105,9 @@ class PlayerSpeedCheck {
         check(!AndroidPlayerProto.Root.parseFrom(player(info, 12)).hasCards(), "older client has no cards");
         byte[] response = player(info, 14);
         check(hasSpeed(response), "14.x playback speed");
+        info.madeForKids = true;
+        check(player(info, 14).length > response.length, "kids videos carry the miniplayer mode");
+        info.madeForKids = false;
         AndroidPlayerProto.Root parsed = AndroidPlayerProto.Root.parseFrom(response);
         check(parsed.getPlayerconfigmsg(0).getPlaybackSpeed().hasEnabled()
                 && parsed.getPlayerconfigmsg(0).getPlaybackSpeed().getEnabled(), "parse speed");

@@ -983,6 +983,7 @@ public class InnertubeEndpoint implements Endpoint {
         /** The signed-in account's rating of the video: LIKE, DISLIKE or INDIFFERENT ("" signed out). */
         String likeStatus = "";
         boolean metadataReady;
+        boolean madeForKids;
         final List<Video> related = new ArrayList<Video>();
     }
 

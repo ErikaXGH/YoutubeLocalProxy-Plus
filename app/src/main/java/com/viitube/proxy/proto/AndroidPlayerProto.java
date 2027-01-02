@@ -412,6 +412,8 @@ public final class AndroidPlayerProto {
             private int mPlayableInEmbed = 0;
             private boolean hasPlayableInEmbed;
             private String mContentParams = "";
+            private byte[] mMiniplayer;
+            public PlayabilityStatus setMiniplayer(byte[] value) { mMiniplayer = value; return this; }
             public PlayabilityStatus setStatus(int value) { mStatus = value; hasStatus = true; return this; }
             public int getStatus() { return mStatus; }
             public boolean hasStatus() { return hasStatus; }
@@ -428,6 +430,7 @@ public final class AndroidPlayerProto {
                 if (hasStatus) writer.writeInt32(1, mStatus);
                 if (mError.length() > 0) writer.writeString(2, mError);
                 if (hasPlayableInEmbed) writer.writeInt32(9, mPlayableInEmbed);
+                if (mMiniplayer != null) writer.writeBytes(24, mMiniplayer);
                 if (mContentParams.length() > 0) writer.writeString(31, mContentParams);
             }
 

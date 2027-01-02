@@ -272,6 +272,30 @@ public class PlayerLookup {
         });
     }
 
+    /** YouTube's miniplayer mode of a video, or "" when the answer does not say. */
+    static String miniplayerMode(JSONObject player) {
+        JSONObject status = player == null ? null : player.optJSONObject("playabilityStatus");
+        JSONObject miniplayer = status == null ? null : status.optJSONObject("miniplayer");
+        JSONObject renderer = miniplayer == null ? null : miniplayer.optJSONObject("miniplayerRenderer");
+        return renderer == null ? "" : renderer.optString("playbackMode", "");
+    }
+
+    /**
+     * Made-for-kids videos are the ones YouTube only plays outside the miniplayer. Not every
+     * client's answer says so, in which case the watch page's player is asked.
+     */
+    static boolean madeForKids(String videoId, Config config, JSONObject player) {
+        String mode = miniplayerMode(player);
+        if (mode.isEmpty()) {
+            try {
+                mode = miniplayerMode(fetchInfoCardPlayer(videoId, config));
+            } catch (Exception e) {
+                android.util.Log.w("PlayerLookup", "Made-for-kids lookup failed for " + videoId + ": " + e);
+            }
+        }
+        return "PLAYBACK_MODE_PAUSED_ONLY".equals(mode);
+    }
+
     private static boolean playable(JSONObject player) {
         JSONObject status = player.optJSONObject("playabilityStatus");
         return status != null && "OK".equals(status.optString("status", ""));

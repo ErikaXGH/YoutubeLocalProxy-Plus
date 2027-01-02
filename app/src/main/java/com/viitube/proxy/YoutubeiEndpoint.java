@@ -1956,7 +1956,7 @@ public class YoutubeiEndpoint implements Endpoint {
         } catch (IOException e) {
             android.util.Log.w(TAG, "Could not read watch request parameters", e);
         }
-        String key = "next10_" + videoId + (slim ? "_v12" : version < 11 ? "_v10" : "") + (withComments ? "_c" : "")
+        String key = "next11_" + videoId + (slim ? "_v12" : version < 11 ? "_v10" : "") + (withComments ? "_c" : "")
                 + (plusComments ? "_plus" : "")
                 + (version >= 14 ? "_v14" : "")
                 + (YoutubeiResponses.isClient143853()
@@ -1979,6 +1979,12 @@ public class YoutubeiEndpoint implements Endpoint {
         // ask for them, because they sit under the video whether they fit there or not.
         Future<List<InnertubeEndpoint.Comment>> commentTask = withComments
                 ? LOADERS.submit(new CommentsTask(videoId, COMMENT_PAGE, config)) : null;
+        Future<Boolean> kidsTask = version == 14 ? LOADERS.submit(new java.util.concurrent.Callable<Boolean>() {
+            @Override
+            public Boolean call() {
+                return PlayerLookup.madeForKids(videoId, config, null);
+            }
+        }) : null;
         InnertubeEndpoint.WatchPage page = InnertubeEndpoint.watchPage(videoId, PAGE_SIZE, config, context);
         TasteProfile.get(context).rememberWatch(videoId, page.video.channelId);
         List<InnertubeEndpoint.Comment> comments = new ArrayList<InnertubeEndpoint.Comment>();
@@ -2028,11 +2034,20 @@ public class YoutubeiEndpoint implements Endpoint {
                 : continuationToken(sortable ? SECTION_COMMENTS_TOKEN : COMMENTS_TOKEN, ordinaryCount,
                         highlightedId.isEmpty() ? videoId : videoId + "|" + linkedComment.browseId());
         YoutubeiResponses.Queue queue = queue(videoId, playlistId, playlistIndex, config);
+        boolean kidsReady = kidsTask == null;
+        if (kidsTask != null) {
+            try {
+                page.madeForKids = kidsTask.get(3, TimeUnit.SECONDS);
+                kidsReady = true;
+            } catch (Exception e) {
+                android.util.Log.i(TAG, "Made-for-kids state of " + videoId + " was not ready: " + e);
+            }
+        }
         byte[] answer = YoutubeiResponses.next(page, System.currentTimeMillis(), version,
                 relatedToken, moreComments, comments, plusComments, queue, !playlistId.isEmpty(),
                 highlightedId, commentsDisabled);
         preload(context, config, videoId, page, queue);
-        if (!page.video.live && linkedComment == null && !(YouTubeAuth.signedIn() && withComments) && !page.video.title.isEmpty() && commentsReady && namesReady
+        if (!page.video.live && linkedComment == null && !(YouTubeAuth.signedIn() && withComments) && !page.video.title.isEmpty() && commentsReady && namesReady && kidsReady
                 && (!YoutubeiResponses.isClient143853() || page.metadataReady)
                 && (!standaloneCountdown || !page.related.isEmpty())) {
             store(context, key, answer);
@@ -2680,6 +2695,7 @@ public class YoutubeiEndpoint implements Endpoint {
         boolean watchLookupFailed = populateStoryboard(info, player, videoId, config, version, playable);
         populateInfoCards(info, player, videoId, config, version, playable);
         populateCreatorOverlays(info, player, videoId, config, version, playable, watchLookupFailed);
+        info.madeForKids = version == 14 && playable && PlayerLookup.madeForKids(videoId, config, player);
         return protobuf(YoutubeiResponses.player(info, version));
     }
 

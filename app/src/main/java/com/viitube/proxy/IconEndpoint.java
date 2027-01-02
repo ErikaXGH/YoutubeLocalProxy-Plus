@@ -49,6 +49,8 @@ public class IconEndpoint implements Endpoint {
         if (name.equals("add.png")) {
             if (add == null) add = drawPlus();
             png = add;
+        } else if (name.equals("youtube-kids-logo.png")) {
+            png = drawYouTubeKidsLogo();
         } else if (name.equals("subscriptions-native-2019.png")) {
             if (nativeSubscriptions == null) nativeSubscriptions = drawNativeSubscriptions();
             png = nativeSubscriptions;
@@ -161,6 +163,29 @@ public class IconEndpoint implements Endpoint {
         byte[] png = out.toByteArray();
         CATEGORIES.put(name, png);
         return png;
+    }
+
+    /** The YouTube Kids mark (tilted red tile, small play triangle); the APK ships no copy. */
+    private static byte[] drawYouTubeKidsLogo() {
+        Bitmap bitmap = Bitmap.createBitmap(192, 192, Bitmap.Config.ARGB_8888);
+        Canvas canvas = new Canvas(bitmap);
+        Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        paint.setColor(0xFFFF0000);
+        canvas.save();
+        canvas.rotate(-10, 96, 96);
+        canvas.drawRoundRect(new android.graphics.RectF(13, 37, 179, 155), 32, 32, paint);
+        canvas.restore();
+        paint.setColor(0xFFFFFFFF);
+        android.graphics.Path play = new android.graphics.Path();
+        play.moveTo(76, 70);
+        play.lineTo(126, 91);
+        play.lineTo(79, 119);
+        play.close();
+        canvas.drawPath(play, paint);
+        java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+        bitmap.compress(Bitmap.CompressFormat.PNG, 100, out);
+        bitmap.recycle();
+        return out.toByteArray();
     }
 
     private static byte[] drawPlus() {

@@ -3328,6 +3328,11 @@ public final class AndroidFullNextProto {
                                     private final java.util.List<AndroidFullNextProto.SlimVideoMetadataRenderer> mSlimVideoMetadata = new java.util.ArrayList<AndroidFullNextProto.SlimVideoMetadataRenderer>();
                                     private final java.util.List<AndroidFullNextProto.CommentThreadRenderer> mCommentThread = new java.util.ArrayList<AndroidFullNextProto.CommentThreadRenderer>();
                                     private final java.util.List<VideoListProto.MessageRenderer> mMessage = new java.util.ArrayList<VideoListProto.MessageRenderer>();
+                                    private byte[] mAppPromo;
+                                    public ItemSectionRendererContents addAppPromo(byte[] value) {
+                                        mAppPromo = value;
+                                        return this;
+                                    }
                                     public ItemSectionRendererContents addVideoMetadata(AndroidFullNextProto.VideoMetadataRenderer value) {
                                         if (value == null) throw new NullPointerException("videoMetadata");
                                         mVideoMetadata.add(value);
@@ -3380,6 +3385,7 @@ public final class AndroidFullNextProto {
                                         for (int i = 0; i < mAuthorData.size(); i++) writer.writeMessage(51779708, mAuthorData.get(i));
                                         for (int i = 0; i < mNextVideo.size(); i++) writer.writeMessage(50630979, mNextVideo.get(i));
                                         for (int i = 0; i < mSlimVideoMetadata.size(); i++) writer.writeMessage(119167901, mSlimVideoMetadata.get(i));
+                                        if (mAppPromo != null) writer.writeBytes(240664969, mAppPromo);
                                         for (int i = 0; i < mCommentThread.size(); i++) writer.writeMessage(62285833, mCommentThread.get(i));
                                         for (int i = 0; i < mMessage.size(); i++) writer.writeMessage(58508690, mMessage.get(i));
                                     }

@@ -286,6 +286,10 @@ Long comments and community posts include the native **See more** text button.
 The app shows it when the text exceeds its collapsed line limit and expands the
 full text on tap.
 
+On 14.38.53, videos made for kids show the native **Try YouTube Kids** card under
+the video details. Their miniplayer only stays paused, and minimizing one shows a
+snackbar saying so, with a **Learn more** link. Not verified on a device.
+
 On 14.38.53, the creator's channel watermark appears in the bottom right of the
 fullscreen player and creator end screens offer their video, playlist and channel
 elements, when YouTube supplies them. A signed-in account shows the red dot on the

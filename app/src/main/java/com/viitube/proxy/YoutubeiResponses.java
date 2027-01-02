@@ -222,6 +222,13 @@ final class YoutubeiResponses {
         if ("Music in this video".equals(english)) return "Muzyka w tym filmie";
         if ("Learn more".equals(english)) return "Wi\u0119cej informacji";
         if ("See more".equals(english)) return "Poka\u017c wi\u0119cej";
+        if ("Try YouTube Kids".equals(english)) return "Wypr\u00f3buj YouTube Kids";
+        if ("An app made just for children.".equals(english)) return "Aplikacja stworzona specjalnie dla dzieci.";
+        if ("OPEN APP".equals(english)) return "OTW\u00d3RZ APLIKACJ\u0118";
+        if ("Miniplayer is off for videos made for kids. Tap play to resume.".equals(english)) {
+            return "Miniodtwarzacz jest wy\u0142\u0105czony w przypadku film\u00f3w dla dzieci. "
+                    + "Aby wznowi\u0107, kliknij przycisk odtwarzania.";
+        }
         if ("Song".equals(english)) return "Utw\u00f3r";
         if ("Artist".equals(english)) return "Wykonawca";
         if ("Writers".equals(english)) return "Autorzy";
@@ -2540,6 +2547,49 @@ final class YoutubeiResponses {
     }
 
     /** FormattedString addp with one run. */
+    /** watchMetadataAppPromoRenderer: icon = 1, title = 2, subtitle = 3, button = 4. */
+    private static byte[] youtubeKidsPromo() {
+        com.viitube.proxy.proto.ProtoWriter colors = new com.viitube.proxy.proto.ProtoWriter();
+        colors.writeUInt32(1, 0xff3ea6ff);
+        colors.writeUInt32(2, 0xff0f0f0f);
+        com.viitube.proxy.proto.ProtoWriter button = linkButton(tr("OPEN APP"), "https://www.youtubekids.com/");
+        button.writeBytes(17, rawField(118483990, colors.toByteArray()));
+        com.viitube.proxy.proto.ProtoWriter promo = new com.viitube.proxy.proto.ProtoWriter();
+        promo.writeMessage(1, browseThumbnails("http://127.0.0.1:8080/proxy/icon/youtube-kids-logo.png", 192, 192));
+        promo.writeBytes(2, formattedBytes(tr("Try YouTube Kids")));
+        promo.writeBytes(3, formattedBytes(tr("An app made just for children.")));
+        promo.writeBytes(4, rawField(65153809, button.toByteArray()));
+        return promo.toByteArray();
+    }
+
+    /** buttonRenderer with a web link; buttons read field 9 (navigation), snackbars field 19 (command). */
+    private static com.viitube.proxy.proto.ProtoWriter linkButton(String text, String url) {
+        VideoListProto.BrowseNavigation navigation = new VideoListProto.BrowseNavigation().setUrl(
+                new VideoListProto.BrowseNavigation.UrlData().setUrl(url));
+        com.viitube.proxy.proto.ProtoWriter button = new com.viitube.proxy.proto.ProtoWriter();
+        button.writeBytes(5, formattedBytes(text));
+        button.writeMessage(9, navigation);
+        button.writeMessage(19, navigation);
+        return button;
+    }
+
+    /**
+     * miniplayerRenderer of a made-for-kids video: PLAYBACK_MODE_PAUSED_ONLY (4), and the
+     * addToToastAction the app runs when the video is minimized.
+     */
+    private static byte[] pausedOnlyMiniplayer() {
+        com.viitube.proxy.proto.ProtoWriter notification = new com.viitube.proxy.proto.ProtoWriter();
+        notification.writeBytes(1, formattedBytes(
+                tr("Miniplayer is off for videos made for kids. Tap play to resume.")));
+        notification.writeBytes(2, rawField(65153809, linkButton(tr("LEARN MORE"),
+                "https://support.google.com/youtube/answer/9632097").toByteArray()));
+        com.viitube.proxy.proto.ProtoWriter miniplayer = new com.viitube.proxy.proto.ProtoWriter();
+        miniplayer.writeInt32(1, 4);
+        miniplayer.writeBytes(2, rawField(76623563, rawField(1,
+                rawField(96140188, notification.toByteArray()))));
+        return rawField(207720144, miniplayer.toByteArray());
+    }
+
     private static byte[] formattedBytes(String text) {
         com.viitube.proxy.proto.ProtoWriter run = new com.viitube.proxy.proto.ProtoWriter();
         run.writeString(1, text);
@@ -3372,6 +3422,10 @@ final class YoutubeiResponses {
             results.addContent(listEntry().addItemSectionRender(nextSection().addContent(
                     nextSectionContents().addSlimVideoMetadata(
                             slimMetadata(page, subscribe, now, clientMajorVersion)))));
+            if (clientMajorVersion == 14 && page.madeForKids) {
+                results.addContent(listEntry().addItemSectionRender(nextSection().addContent(
+                        nextSectionContents().addAppPromo(youtubeKidsPromo()))));
+            }
         } else {
             results.addContent(listEntry().addItemSectionRender(nextSection()
                     .addContent(nextSectionContents().addVideoMetadata(metadata))));
@@ -4339,6 +4393,7 @@ final class YoutubeiResponses {
         String storyboardSpec = "";
         boolean isEquirectangular;
         AndroidPlayerProto.Root.InfoCards infoCards;
+        boolean madeForKids;
         /** Encoded end screen and watermark fields, see {@link CreatorOverlays}. */
         byte[] creatorOverlays;
         /** Set when there is nothing to play; the app shows it instead of starting the player. */
@@ -4503,6 +4558,7 @@ final class YoutubeiResponses {
             playability.setStatus(2).setError(info.error.isEmpty()
                     ? "This video is not available on this device" : info.error);
         }
+        if (info.madeForKids) playability.setMiniplayer(pausedOnlyMiniplayer());
         root.addPlayability(playability);
 
         // The app reports how far it has played to these, which draws the red bar on thumbnails.
