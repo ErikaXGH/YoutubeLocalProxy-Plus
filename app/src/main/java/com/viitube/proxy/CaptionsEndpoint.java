@@ -193,13 +193,18 @@ public class CaptionsEndpoint implements Endpoint {
                 "application/atom+xml; charset=utf-8", out.toString());
     }
 
+    private static final java.util.regex.Pattern CUE = java.util.regex.Pattern
+            .compile("<p\\b([^>]*)>(.*?)</p>", java.util.regex.Pattern.DOTALL);
+    private static final java.util.regex.Pattern SEGMENT = java.util.regex.Pattern
+            .compile("<s\\b([^>]*)>(.*?)</s>", java.util.regex.Pattern.DOTALL);
+
     /** One track as the plain transcript the apps parse, kept on this phone for a day. */
     static String transcript(String videoId, Track track, Config config, Context context,
                              boolean nativeAutoCaptionStyle) {
         String key = videoId + "_" + track.languageCode + "_" + track.kind + "_" + track.name
                 + (nativeAutoCaptionStyle ? "_native" : "");
         File cache = context == null
-                ? null : HttpClient.cacheFile(context.getCacheDir(), "captions_v3", key);
+                ? null : HttpClient.cacheFile(context.getCacheDir(), "captions_v4", key);
         if (cache != null && HttpClient.isFresh(cache, MAX_AGE_MS)) {
             try {
                 return HttpClient.readFile(cache);
@@ -234,18 +239,20 @@ public class CaptionsEndpoint implements Endpoint {
      * YouTube's answer is `<timedtext format="3"><body><p t="1360" d="1680">text</p>`, with the
      * words of a track it wrote itself split into `<s>` pieces inside the line. The apps read
      * `<transcript><text start="1.36" dur="1.68">`, so the times become seconds. Auto-generated
-     * speech segments stay together as one phrase cue, like YouTube's caption display.
+     * tracks for 13.x and 14.x roll up word by word instead.
      */
     static String toTranscript(String timedtext) {
         return toTranscript(timedtext, false);
     }
 
     static String toTranscript(String timedtext, boolean nativeAutoCaptionStyle) {
+        if (nativeAutoCaptionStyle) {
+            String rolling = toRollingCaptions(timedtext);
+            if (rolling != null) return rolling;
+        }
         StringBuilder out = new StringBuilder(Math.max(256, timedtext.length() / 2));
         out.append("<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<transcript>");
-        java.util.regex.Matcher cue = java.util.regex.Pattern
-                .compile("<p\\b([^>]*)>(.*?)</p>", java.util.regex.Pattern.DOTALL)
-                .matcher(timedtext);
+        java.util.regex.Matcher cue = CUE.matcher(timedtext);
         boolean found = false;
         while (cue.find()) {
             String attributes = cue.group(1);
@@ -253,10 +260,6 @@ public class CaptionsEndpoint implements Endpoint {
             long start = attribute(attributes, "t");
             long duration = attribute(attributes, "d");
             if (start < 0) continue;
-            if (nativeAutoCaptionStyle && appendAutoCaption(out, body, start, duration)) {
-                found = true;
-                continue;
-            }
             String text = body.replaceAll("<[^>]*>", "").trim();
             if (text.isEmpty()) continue;
             found = true;
@@ -269,33 +272,80 @@ public class CaptionsEndpoint implements Endpoint {
         return out.append("</transcript>").toString();
     }
 
-    private static boolean appendAutoCaption(StringBuilder out, String body,
-                                              long cueStart, long cueDuration) {
-        String text = autoCaptionText(body);
-        if (text.isEmpty()) return false;
-        out.append("<text start=\"").append(seconds(cueStart)).append('"');
-        if (cueDuration > 0) out.append(" dur=\"").append(seconds(cueDuration)).append('"');
-        out.append('>').append(text).append("</text>");
-        return true;
+    /** One line of an auto-generated track, with the moment each of its words is spoken. */
+    private static class Line {
+        long end;
+        final List<Long> times = new ArrayList<>();
+        final List<String> words = new ArrayList<>();
     }
 
-    private static String autoCaptionText(String body) {
-        java.util.regex.Matcher segment = java.util.regex.Pattern
-                .compile("<s\\b[^>]*>(.*?)</s>", java.util.regex.Pattern.DOTALL)
-                .matcher(body);
-        StringBuilder text = new StringBuilder();
-        while (segment.find()) {
-            String part = segment.group(1).replaceAll("<[^>]*>", "");
-            if (part.isEmpty()) continue;
-            if (text.length() > 0 && !Character.isWhitespace(text.charAt(text.length() - 1))
-                    && !Character.isWhitespace(part.charAt(0))
-                    && part.charAt(0) != '\'' && part.charAt(0) != '\u2019'
-                    && part.charAt(0) != '-' && part.charAt(0) != '\u2011') {
-                text.append(' ');
+    /**
+     * YouTube's roll-up captions, in the format 3 that 13.x and 14.x read themselves: a window
+     * anchored bottom left, the line being spoken growing word by word under the one before it.
+     * Every cue holds the whole window and ends where the next begins, so none are stacked.
+     * Returns null when there are no cues to show.
+     */
+    private static String toRollingCaptions(String timedtext) {
+        List<Line> lines = new ArrayList<>();
+        java.util.regex.Matcher cue = CUE.matcher(timedtext);
+        while (cue.find()) {
+            long start = attribute(cue.group(1), "t");
+            long duration = attribute(cue.group(1), "d");
+            if (start < 0) continue;
+            Line line = new Line();
+            line.end = start + (duration > 0 ? duration : 2000);
+            java.util.regex.Matcher segment = SEGMENT.matcher(cue.group(2));
+            while (segment.find()) {
+                String word = segment.group(2).replaceAll("<[^>]*>", "").trim();
+                if (word.isEmpty()) continue;
+                line.times.add(start + Math.max(0, attribute(segment.group(1), "t")));
+                line.words.add(word);
             }
-            text.append(part);
+            if (line.words.isEmpty()) {
+                String text = cue.group(2).replaceAll("<[^>]*>", "").trim();
+                if (text.isEmpty()) continue;
+                line.times.add(start);
+                line.words.add(text);
+            }
+            lines.add(line);
         }
-        return (text.length() == 0 ? body.replaceAll("<[^>]*>", "") : text.toString()).trim();
+        if (lines.isEmpty()) return null;
+        StringBuilder out = new StringBuilder(Math.max(256, timedtext.length() * 2));
+        out.append("<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<timedtext format=\"3\"><head>")
+                .append("<ws id=\"1\" ju=\"0\"/>")
+                .append("<wp id=\"1\" ap=\"6\" ah=\"5\" av=\"100\"/></head><body>");
+        Line previous = null;
+        String previousText = "";
+        for (int i = 0; i < lines.size(); i++) {
+            Line line = lines.get(i);
+            long lineEnd = i + 1 < lines.size()
+                    ? Math.min(line.end, lines.get(i + 1).times.get(0)) : line.end;
+            StringBuilder text = new StringBuilder();
+            for (int w = 0; w < line.words.size(); w++) {
+                String word = line.words.get(w);
+                if (w > 0 && "'\u2019-\u2011".indexOf(word.charAt(0)) < 0
+                        && !word.startsWith("&#39;") && !word.startsWith("&apos;")) {
+                    text.append(' ');
+                }
+                // The app reads the cue as HTML, so these have to stay escaped once more.
+                text.append(word.replace("&amp;", "&amp;amp;").replace("&lt;", "&amp;lt;")
+                        .replace("&gt;", "&amp;gt;"));
+                long start = line.times.get(w);
+                long end = w + 1 < line.words.size()
+                        ? Math.min(line.times.get(w + 1), lineEnd) : lineEnd;
+                if (end <= start) continue;
+                out.append("<p t=\"").append(start).append("\" d=\"").append(end - start)
+                        .append("\" wp=\"1\" ws=\"1\">");
+                // The line before stays on top unless there was a pause since it left.
+                if (previous != null && previous.end >= line.times.get(0)) {
+                    out.append(previousText).append('\n');
+                }
+                out.append(text).append("</p>");
+            }
+            previous = line;
+            previousText = text.toString();
+        }
+        return out.append("</body></timedtext>").toString();
     }
 
     /** The value of one attribute of a cue, in milliseconds, or -1. */

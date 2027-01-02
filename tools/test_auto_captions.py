@@ -8,7 +8,7 @@ import tempfile
 root = Path(__file__).resolve().parents[1]
 source = (root / "app/src/main/java/com/viitube/proxy/CaptionsEndpoint.java").read_text()
 assert '"asr".equalsIgnoreCase(track.kind)' in source
-assert '"captions_v3"' in source
+assert '"captions_v4"' in source
 
 
 def extract(signature):
@@ -16,18 +16,24 @@ def extract(signature):
     return source[start:source.index("\n    }", start) + len("\n    }")]
 
 
+patterns = source[source.index("    private static final java.util.regex.Pattern CUE"):]
+patterns = patterns[:patterns.index("\n\n")]
+
 java = """
+import java.util.ArrayList;
+import java.util.List;
+
 class AutoCaptionsCheck {
     static class Track {
         String languageCode = "en";
         String kind = "asr";
         String name = "";
     }
-""" + "\n".join(extract(signature) for signature in (
+""" + patterns + "\n" + "\n".join(extract(signature) for signature in (
     "    static String toTranscript(String timedtext) {",
     "    static String toTranscript(String timedtext, boolean nativeAutoCaptionStyle) {",
-    "    private static boolean appendAutoCaption(",
-    "    private static String autoCaptionText(",
+    "    private static class Line {",
+    "    private static String toRollingCaptions(",
     "    private static boolean nativeAutoCaptionVersion(",
     "    private static long attribute(",
     "    private static String seconds(",
@@ -52,15 +58,26 @@ class AutoCaptionsCheck {
                 .contains("native_caption_version"), "other versions keep default route");
 
         String timedtext = "<timedtext format=\\"3\\"><body>"
-            + "<p t=\\"1000\\" d=\\"1500\\"><s t=\\"0\\">hello</s>"
-            + "<s t=\\"350\\">there</s><s t=\\"700\\">friend</s></p>"
+            + "<p t=\\"1000\\" d=\\"3000\\"><s>hello</s><s t=\\"350\\"> there</s></p>"
+            + "<p t=\\"2000\\" d=\\"2000\\" a=\\"1\\">\\n</p>"
+            + "<p t=\\"2010\\" d=\\"2000\\"><s>you</s><s t=\\"300\\">&#39;re</s>"
+            + "<s t=\\"600\\"> &lt;here&gt;</s></p>"
+            + "<p t=\\"9000\\" d=\\"1000\\"><s>later</s></p>"
             + "</body></timedtext>";
         String automatic = toTranscript(timedtext, true);
-        check(automatic.contains("<text start=\\"1.000\\" dur=\\"1.500\\">hello there friend</text>"),
-              "one complete native caption");
-        check(automatic.indexOf("<text") == automatic.lastIndexOf("<text"),
-              "words stay together in one caption cue");
-        check(!automatic.contains("a=\\"1\\""), "no rolling-caption placeholder attribute");
+        check(automatic.contains("<timedtext format=\\"3\\">"), "native format 3");
+        check(automatic.contains("ap=\\"6\\""), "window anchored bottom left");
+        String[] cues = {
+            "<p t=\\"1000\\" d=\\"350\\" wp=\\"1\\" ws=\\"1\\">hello</p>",
+            "<p t=\\"1350\\" d=\\"660\\" wp=\\"1\\" ws=\\"1\\">hello there</p>",
+            "<p t=\\"2010\\" d=\\"300\\" wp=\\"1\\" ws=\\"1\\">hello there\\nyou</p>",
+            "<p t=\\"2310\\" d=\\"300\\" wp=\\"1\\" ws=\\"1\\">hello there\\nyou&#39;re</p>",
+            "<p t=\\"2610\\" d=\\"1400\\" wp=\\"1\\" ws=\\"1\\">"
+                + "hello there\\nyou&#39;re &amp;lt;here&amp;gt;</p>",
+            "<p t=\\"9000\\" d=\\"1000\\" wp=\\"1\\" ws=\\"1\\">later</p>",
+        };
+        check(automatic.split("<p ").length == cues.length + 1, "one cue per word");
+        for (String cue : cues) check(automatic.contains(cue), "missing " + cue);
 
         String uploaded = toTranscript("<timedtext><body><p t=\\"1000\\" d=\\"1500\\">"
             + "a full sentence</p></body></timedtext>", false);

@@ -714,7 +714,10 @@ The player answer carries the tracks of the video
 at `/api/timedtext`. YouTube answers with `<timedtext format="3"><p t="1360" d="1680">` today,
 and the apps read `<transcript><text start="1.36" dur="1.68">` (`/transcript/text` of their
 parser, class `abar`), so the cues are turned around here, the words an automatic track splits
-into `<s>` pieces are put back into one line, and the result is kept on the phone for a day. The
+into `<s>` pieces are put back into one line, and the result is kept on the phone for a day. For
+13.x and 14.x, auto-generated tracks are instead served as format 3, which their parser reads
+itself: bottom-left roll-up captions where each word appears as it is spoken, under the previous
+line. The
 same tracks are also served as the GData caption feed for the older apps. The tracks go with
 the audio track they belong to (field 2 of the tracklist, with the places of the subtitle tracks
 in it): the app reads the subtitles of a video out of that one, and a tracklist without it is a
