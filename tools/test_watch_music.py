@@ -21,6 +21,8 @@ import org.json.*;
 class WatchMusicCheck {
 """ + "\n".join(extract(s) for s in (
     "    private static List<String[]> musicMetadataRows(",
+    "    private static void addMusicAttributeRows(",
+    "    private static JSONArray musicCardMetadataRows(",
     "    private static String musicCardText(",
     "    private static void addMusicMetadataRow(",
     "        private static void collectObjects(",
@@ -50,6 +52,22 @@ class WatchMusicCheck {
         return new JSONObject().put("metadataRowRenderer", new JSONObject()
             .put("title", txt(title)).put("contents", contents));
     }
+    static JSONObject albumCard(String badge, String title, String artist) {
+        JSONArray metadata = new JSONArray();
+        for (String value : new String[]{title, artist}) {
+            metadata.put(new JSONObject().put("metadataParts", new JSONArray().put(
+                new JSONObject().put("text", new JSONObject().put("content", value)))));
+        }
+        return new JSONObject().put("itemSectionRenderer", new JSONObject().put("contents",
+            new JSONArray().put(new JSONObject().put("cardViewModel", new JSONObject()
+                .put("bodyContent", new JSONObject().put("heroCardBodyViewModel", new JSONObject()
+                    .put("topContent", new JSONObject().put("thumbnailBadgeViewModel",
+                        new JSONObject().put("text", badge)))
+                    .put("bodyContent", new JSONObject().put("lockupMetadataViewModel",
+                        new JSONObject().put("metadata", new JSONObject()
+                            .put("contentMetadataViewModel", new JSONObject()
+                                .put("metadataRows", metadata)))))))))));
+    }
     public static void main(String[] args) {
         check(musicMetadataRows(new JSONObject()).isEmpty(), "no music");
         JSONObject card = new JSONObject().put("videoAttributeViewModel", new JSONObject()
@@ -64,6 +82,28 @@ class WatchMusicCheck {
         check(cardRows.size() == 3 && cardRows.get(0)[1].equals("Card song")
             && cardRows.get(1)[1].equals("Card artist")
             && cardRows.get(2)[1].equals("Card album"), "music cards");
+        JSONObject attributes = new JSONObject().put("videoAttributesSectionViewModel",
+            new JSONObject().put("headerTitle", "Music")
+                .put("videoAttributeViewModels", new JSONArray().put(card)));
+        cardRows = musicMetadataRows(attributes);
+        check(cardRows.size() == 3 && cardRows.get(0)[1].equals("Card song")
+            && cardRows.get(2)[1].equals("Card album"), "new music attributes section");
+        attributes.optJSONObject("videoAttributesSectionViewModel").put("headerTitle", "People mentioned");
+        check(musicMetadataRows(attributes).isEmpty(), "non-music attributes ignored");
+        JSONObject hero = albumCard("Album", "Whenever You Need Somebody", "Rick Astley");
+        cardRows = musicMetadataRows(hero);
+        check(cardRows.size() == 2 && cardRows.get(0)[0].equals("Album")
+            && cardRows.get(0)[1].equals("Whenever You Need Somebody")
+            && cardRows.get(1)[0].equals("Artist") && cardRows.get(1)[1].equals("Rick Astley"),
+            "album-cover hero card without a Music heading; no invented song");
+        check(musicMetadataRows(albumCard("Movie", "A film", "Director")).isEmpty(),
+            "non-album hero cards ignored");
+        check(musicMetadataRows(albumCard("Album", "", "")).isEmpty(),
+            "empty album cards ignored");
+        JSONObject combinedCards = new JSONObject().put("music",
+            new JSONObject().put("horizontalCardListRenderer", shelf))
+            .put("album", albumCard("Album", "Card album", "Card artist"));
+        check(musicMetadataRows(combinedCards).size() == 3, "matching hero album credits deduplicated");
         shelf.put("header", new JSONObject().put("richListHeaderRenderer",
             new JSONObject().put("title", new JSONObject().put("content", " Music "))));
         JSONObject attributedCard = new JSONObject().put("videoAttributeViewModel",
@@ -139,6 +179,11 @@ class WatchMusicCheck {
         rows = musicMetadataRows(old);
         check(rows.size() == 3 && rows.get(2)[1].equals("Label; Publisher"),
             "legacy music, complete licensing and deduplication");
+        JSONObject albumWithLegacy = new JSONObject().put("album", hero).put("credits", old);
+        rows = musicMetadataRows(albumWithLegacy);
+        check(rows.size() == 5 && rows.get(2)[0].equals("Song")
+            && rows.get(4)[0].equals("Licensed to YouTube by"),
+            "album cards do not hide legacy song or licensing credits");
         check(musicMetadataRows(new JSONObject().put("metadataRowContainerRenderer",
             new JSONObject().put("rows", new JSONArray().put(legacy("Category", "Music")))))
             .isEmpty(), "music category alone is not a credit");

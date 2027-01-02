@@ -1153,12 +1153,48 @@ public class InnertubeEndpoint implements Endpoint {
                 JSONObject card = cards.optJSONObject(i);
                 JSONObject song = card == null ? null : card.optJSONObject("videoAttributeViewModel");
                 if (song == null) continue;
-                addMusicMetadataRow(rows, "Song", musicCardText(song.opt("title")), true);
-                addMusicMetadataRow(rows, "Artist", musicCardText(song.opt("subtitle")), true);
-                addMusicMetadataRow(rows, "Album", musicCardText(song.opt("secondarySubtitle")), true);
+                addMusicAttributeRows(rows, song);
             }
         }
-        if (!rows.isEmpty()) return rows;
+        List<JSONObject> attributeSections = new ArrayList<JSONObject>();
+        if (rows.isEmpty()) collectObjects(response, "videoAttributesSectionViewModel", attributeSections, 16);
+        for (JSONObject section : attributeSections) {
+            String heading = musicCardText(section.opt("headerTitle"));
+            if (!"Music".equalsIgnoreCase(heading) && !"Muzyka".equalsIgnoreCase(heading)) continue;
+            JSONArray cards = section.optJSONArray("videoAttributeViewModels");
+            for (int i = 0; cards != null && i < cards.length(); i++) {
+                JSONObject card = cards.optJSONObject(i);
+                JSONObject song = card == null ? null : card.optJSONObject("videoAttributeViewModel");
+                if (song != null) addMusicAttributeRows(rows, song);
+            }
+        }
+        boolean hasMusicSection = !rows.isEmpty();
+        List<JSONObject> heroCards = new ArrayList<JSONObject>();
+        collectObjects(response, "heroCardBodyViewModel", heroCards, 16);
+        for (JSONObject hero : heroCards) {
+            List<JSONObject> badges = new ArrayList<JSONObject>();
+            collectObjects(hero.opt("topContent"), "thumbnailBadgeViewModel", badges, 16);
+            boolean album = false;
+            for (JSONObject badge : badges) {
+                if ("Album".equalsIgnoreCase(musicCardText(badge.opt("text")))) album = true;
+            }
+            if (!album) continue;
+            JSONArray metadata = musicCardMetadataRows(hero.opt("bodyContent"));
+            for (int i = 0; metadata != null && i < Math.min(metadata.length(), 2); i++) {
+                JSONObject row = metadata.optJSONObject(i);
+                JSONArray parts = row == null ? null : row.optJSONArray("metadataParts");
+                JSONObject part = parts == null || parts.length() == 0 ? null : parts.optJSONObject(0);
+                String label = i == 0 ? "Album" : "Artist";
+                String value = musicCardText(part == null ? null : part.opt("text"));
+                boolean duplicate = false;
+                for (String[] existing : rows) {
+                    if (label.equals(existing[0]) && value.equals(existing[1])) duplicate = true;
+                }
+                if (!duplicate) addMusicMetadataRow(rows, label, value, true);
+            }
+        }
+        if (hasMusicSection) return rows;
+        boolean hasAlbumCard = !rows.isEmpty();
 
         List<JSONObject> containers = new ArrayList<JSONObject>();
         collectObjects(response, "metadataRowContainerRenderer", containers, 16);
@@ -1187,7 +1223,33 @@ public class InnertubeEndpoint implements Endpoint {
                 break;
             }
         }
-        return hasSong ? rows : new ArrayList<String[]>();
+        return hasSong || hasAlbumCard ? rows : new ArrayList<String[]>();
+    }
+
+    private static void addMusicAttributeRows(List<String[]> rows, JSONObject song) {
+        addMusicMetadataRow(rows, "Song", musicCardText(song.opt("title")), true);
+        addMusicMetadataRow(rows, "Artist", musicCardText(song.opt("subtitle")), true);
+        addMusicMetadataRow(rows, "Album", musicCardText(song.opt("secondarySubtitle")), true);
+    }
+
+    private static JSONArray musicCardMetadataRows(Object node) {
+        if (node instanceof JSONObject) {
+            JSONObject object = (JSONObject) node;
+            JSONArray rows = object.optJSONArray("metadataRows");
+            if (rows != null) return rows;
+            java.util.Iterator<String> keys = object.keys();
+            while (keys.hasNext()) {
+                JSONArray found = musicCardMetadataRows(object.opt(keys.next()));
+                if (found != null) return found;
+            }
+        } else if (node instanceof JSONArray) {
+            JSONArray array = (JSONArray) node;
+            for (int i = 0; i < array.length(); i++) {
+                JSONArray found = musicCardMetadataRows(array.opt(i));
+                if (found != null) return found;
+            }
+        }
+        return null;
     }
 
     private static String musicCardText(Object value) {

@@ -251,7 +251,9 @@ On 14.38.53, videos with music credits supplied by YouTube show a native **Music
 this video** section below the description's category, separated by a short
 divider. It includes the available song, artist, album, writers and licensing
 details, plus the native **Learn more** link. Music cards accept plain text,
-text runs and attributed text from YouTube. Videos without credits do not show
+text runs and attributed text from YouTube, including the newer music-attributes
+section and album-cover hero cards. Album cards supply the album and artist,
+not an inferred song title. Videos without credits do not show
 the section; the proxy does not infer music from the title or category.
 
 The 14.38.53 search box receives native history suggestions with the clock icon
