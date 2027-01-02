@@ -286,9 +286,12 @@ Long comments and community posts include the native **See more** text button.
 The app shows it when the text exceeds its collapsed line limit and expands the
 full text on tap.
 
-On 14.38.53, videos made for kids show the native **Try YouTube Kids** card under
-the video details. Their miniplayer only stays paused, and minimizing one shows a
-snackbar saying so, with a **Learn more** link. Not verified on a device.
+On 14.38.53, videos made for kids use the native split-metadata layout, placing the
+**Try YouTube Kids** card directly below the title and views, before the action
+buttons and channel row. The card uses the supplied YouTube Kids logo.
+**Download** and **Save** stay visible but are natively disabled for these videos.
+Their miniplayer only stays paused, and minimizing one shows a snackbar saying so,
+with a **Learn more** link. Not verified on a device.
 
 On 14.38.53, the creator's channel watermark appears in the bottom right of the
 fullscreen player and creator end screens offer their video, playlist and channel

@@ -1956,7 +1956,7 @@ public class YoutubeiEndpoint implements Endpoint {
         } catch (IOException e) {
             android.util.Log.w(TAG, "Could not read watch request parameters", e);
         }
-        String key = "next11_" + videoId + (slim ? "_v12" : version < 11 ? "_v10" : "") + (withComments ? "_c" : "")
+        String key = "next12_" + videoId + (slim ? "_v12" : version < 11 ? "_v10" : "") + (withComments ? "_c" : "")
                 + (plusComments ? "_plus" : "")
                 + (version >= 14 ? "_v14" : "")
                 + (YoutubeiResponses.isClient143853()

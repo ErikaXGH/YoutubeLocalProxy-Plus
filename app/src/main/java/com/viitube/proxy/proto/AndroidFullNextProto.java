@@ -2173,6 +2173,9 @@ public final class AndroidFullNextProto {
 
     /** proto: android_full_next.buttonRenderer */
     public static final class ButtonRenderer extends ProtoMessage {
+        private boolean mIsDisabled;
+        public ButtonRenderer setIsDisabled(boolean value) { mIsDisabled = value; return this; }
+        public boolean getIsDisabled() { return mIsDisabled; }
         private AndroidFullNextProto.TextRuns mText;
         private AndroidFullNextProto.ButtonEndpoint mServiceEndpoint;
         private AndroidFullNextProto.IconContainer mIcon;
@@ -2192,6 +2195,7 @@ public final class AndroidFullNextProto {
 
         @Override
         public void writeTo(ProtoWriter writer) {
+            if (mIsDisabled) writer.writeBool(3, true);
             if (mText != null) writer.writeMessage(5, mText);
             if (mServiceEndpoint != null) writer.writeMessage(7, mServiceEndpoint);
             if (mIcon != null) writer.writeMessage(8, mIcon);
@@ -2203,6 +2207,10 @@ public final class AndroidFullNextProto {
             while (reader.hasMore()) {
                 int tag = reader.readTag();
                 switch (tag >>> 3) {
+                    case 3:
+                        if ((tag & 7) != 0) { reader.skip(tag); break; }
+                        mIsDisabled = reader.readBool();
+                        break;
                     case 5:
                         if ((tag & 7) != 2) { reader.skip(tag); break; }
                         if (mText == null) mText = new AndroidFullNextProto.TextRuns();
@@ -2691,7 +2699,9 @@ public final class AndroidFullNextProto {
         public AndroidFullNextProto.TextRuns getDescription() { return mDescription; }
         public boolean hasDescription() { return mDescription != null; }
         public SlimVideoMetadataRenderer setMetadataRows(byte[] value) { mMetadataRows = value; return this; }
+        public byte[] getMetadataRows() { return mMetadataRows; }
         public SlimVideoMetadataRenderer setTopBadge(byte[] value) { mTopBadge = value; return this; }
+        public byte[] getTopBadge() { return mTopBadge; }
         public SlimVideoMetadataRenderer setVideoId(String value) { mVideoId = value == null ? "" : value; return this; }
         public String getVideoId() { return mVideoId; }
 

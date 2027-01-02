@@ -2555,7 +2555,7 @@ final class YoutubeiResponses {
         com.viitube.proxy.proto.ProtoWriter button = linkButton(tr("OPEN APP"), "https://www.youtubekids.com/");
         button.writeBytes(17, rawField(118483990, colors.toByteArray()));
         com.viitube.proxy.proto.ProtoWriter promo = new com.viitube.proxy.proto.ProtoWriter();
-        promo.writeMessage(1, browseThumbnails("http://127.0.0.1:8080/proxy/icon/youtube-kids-logo.png", 192, 192));
+        promo.writeMessage(1, browseThumbnails("http://127.0.0.1:8080/proxy/icon/youtube-kids.png", 192, 192));
         promo.writeBytes(2, formattedBytes(tr("Try YouTube Kids")));
         promo.writeBytes(3, formattedBytes(tr("An app made just for children.")));
         promo.writeBytes(4, rawField(65153809, button.toByteArray()));
@@ -3419,12 +3419,13 @@ final class YoutubeiResponses {
                 new AndroidFullNextProto.Root.Contents.SingleColumnWatchNextResults
                         .SingleColumnWatchNextResultsContents.Results();
         if (clientMajorVersion >= PIVOT_BAR_VERSION) {
-            results.addContent(listEntry().addItemSectionRender(nextSection().addContent(
-                    nextSectionContents().addSlimVideoMetadata(
-                            slimMetadata(page, subscribe, now, clientMajorVersion)))));
+            AndroidFullNextProto.SlimVideoMetadataRenderer slim =
+                    slimMetadata(page, subscribe, now, clientMajorVersion);
             if (clientMajorVersion == 14 && page.madeForKids) {
+                results.addContent(listEntry().setRaw(kidsMetadataSection(slim)));
+            } else {
                 results.addContent(listEntry().addItemSectionRender(nextSection().addContent(
-                        nextSectionContents().addAppPromo(youtubeKidsPromo()))));
+                        nextSectionContents().addSlimVideoMetadata(slim))));
             }
         } else {
             results.addContent(listEntry().addItemSectionRender(nextSection()
@@ -4256,6 +4257,36 @@ final class YoutubeiResponses {
         return new AndroidFullNextProto.SlimMetadataButton().setSaveButton(save.toByteArray());
     }
 
+    private static AndroidFullNextProto.SlimMetadataButton disabledSlimButton(int icon, String text) {
+        AndroidFullNextProto.SlimMetadataButton button = slimButton(icon, text);
+        button.getButton(0).getButton().getButton().setIsDisabled(true);
+        return button;
+    }
+
+    /** 14.38.53's split metadata section preserves native expansion and renderer ordering. */
+    private static byte[] kidsMetadataSection(AndroidFullNextProto.SlimVideoMetadataRenderer slim) {
+        com.viitube.proxy.proto.ProtoWriter information = new com.viitube.proxy.proto.ProtoWriter();
+        information.writeMessage(1, slim.getTitle());
+        information.writeMessage(2, slim.getCollapsedSubtitle());
+        information.writeMessage(3, slim.getExpandedSubtitle());
+        if (slim.getTopBadge() != null) information.writeBytes(4, slim.getTopBadge());
+        com.viitube.proxy.proto.ProtoWriter actions = new com.viitube.proxy.proto.ProtoWriter();
+        for (AndroidFullNextProto.SlimMetadataButton button : slim.getButtonsList()) {
+            actions.writeMessage(1, button);
+        }
+        com.viitube.proxy.proto.ProtoWriter description = new com.viitube.proxy.proto.ProtoWriter();
+        if (slim.hasDescription()) description.writeMessage(1, slim.getDescription());
+        if (slim.getMetadataRows() != null) description.writeBytes(3, slim.getMetadataRows());
+        com.viitube.proxy.proto.ProtoWriter section = new com.viitube.proxy.proto.ProtoWriter();
+        section.writeBytes(1, rawField(218178449, information.toByteArray()));
+        section.writeBytes(1, rawField(240664969, youtubeKidsPromo()));
+        section.writeBytes(1, rawField(217811633, actions.toByteArray()));
+        section.writeMessage(1, slim.getOwner());
+        section.writeBytes(1, rawField(217570036, description.toByteArray()));
+        section.writeString(2, slim.getVideoId());
+        return rawField(216561405, section.toByteArray());
+    }
+
     /**
      * The watch metadata of the 2017 apps: title, the collapsed and the expanded subtitle, the
      * like and dislike buttons, the channel row and the description (the apps show it after the
@@ -4348,9 +4379,12 @@ final class YoutubeiResponses {
         slim.addButtons(likeButton(video.id, false, dislikes, tr("Dislike"), "DISLIKE".equals(page.likeStatus)));
         slim.addButtons(slimButton(ICON_SHARE, tr("Share"), shareEndpoint(video.id, video.title)));
         if (clientMajorVersion >= DOWNLOAD_BUTTON_VERSION) {
-            slim.addButtons(slimButton(ICON_DOWNLOAD, tr("Download")));
+            slim.addButtons(clientMajorVersion == 14 && page.madeForKids
+                    ? disabledSlimButton(ICON_DOWNLOAD, tr("Download"))
+                    : slimButton(ICON_DOWNLOAD, tr("Download")));
         }
-        slim.addButtons(saveButton(video.id));
+        slim.addButtons(clientMajorVersion == 14 && page.madeForKids
+                ? disabledSlimButton(ICON_ADDTO, tr("Save")) : saveButton(video.id));
 
         AndroidFullNextProto.SlimOwner.SlimOwnerRenderer owner =
                 new AndroidFullNextProto.SlimOwner.SlimOwnerRenderer()

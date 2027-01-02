@@ -242,6 +242,7 @@ message iconContainer {
     int32 iconType = 1;
 }
 message buttonRenderer {
+    optional bool isDisabled = 3;
     optional textRuns text = 5;
     /** What a tap does; the app reads this one and field 9 of the button. */
     optional buttonEndpoint serviceEndpoint = 7;
